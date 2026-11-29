@@ -90,4 +90,26 @@ public class SignalTests
         held.Signal.Should().BeEquivalentTo(expectedSignal);
         tool.ExecutionCount.Should().Be(0);
     }
+
+    [Fact]
+    public async Task ShouldSignalBudgetExceededOnTheStopStatusAsync()
+    {
+        // given
+        StandardAgent agent = AgentThatReplies("ACTION: calculator: 1+1")
+            .Tool(new ScriptedTool("calculator", "2"))
+            .MaxTurns(20)
+            .Budget(maxTokens: 40);
+
+        var expectedSignal = new AgentSignal(AgentSignalKind.BudgetExceeded, ["tokens"]);
+
+        // when
+        List<AgentStreamEvent> events = await DrainAsync(agent, "what is one plus one");
+
+        // then
+        AgentStreamEvent stopped = events.Single(streamEvent =>
+            streamEvent.Content.Contains("token budget", StringComparison.Ordinal));
+
+        stopped.Type.Should().Be(AgentStreamEventType.Status);
+        stopped.Signal.Should().BeEquivalentTo(expectedSignal);
+    }
 }
