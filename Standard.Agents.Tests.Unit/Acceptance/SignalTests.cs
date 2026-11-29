@@ -112,4 +112,38 @@ public class SignalTests
         stopped.Type.Should().Be(AgentStreamEventType.Status);
         stopped.Signal.Should().BeEquivalentTo(expectedSignal);
     }
+
+    [Fact]
+    public async Task ShouldSignalToolsOfferedBeforeTheGateRulesEachTurnAsync()
+    {
+        // given
+        StandardAgent agent = AgentThatReplies("ACTION: calculator: 1+1", "FINAL: 2")
+            .Tool(new ScriptedTool("calculator", "2"));
+
+        var expectedSignal =
+            new AgentSignal(AgentSignalKind.ToolsOffered, ["calculator", "remember"]);
+
+        // when
+        List<AgentStreamEvent> events = await DrainAsync(agent, "what is one plus one");
+
+        // then
+        List<AgentStreamEvent> offerings =
+            [.. events.Where(streamEvent =>
+                streamEvent.Signal?.Kind == AgentSignalKind.ToolsOffered)];
+
+        offerings.Should().HaveCount(2, because: "the run took two turns and each offers tools");
+
+        offerings.Should().AllSatisfy(offering =>
+        {
+            offering.Type.Should().Be(AgentStreamEventType.Status);
+            offering.Content.Should().Be("tools offered: calculator, remember");
+            offering.Signal.Should().BeEquivalentTo(expectedSignal);
+        });
+
+        int firstGate = events.FindIndex(streamEvent =>
+            streamEvent.Signal?.Kind == AgentSignalKind.GateAccepted);
+
+        events.IndexOf(offerings[0]).Should().BeLessThan(firstGate,
+            because: "what a turn offers is settled before Decision runs");
+    }
 }
