@@ -9,6 +9,7 @@ using Standard.Agents.Models.Clients.Agents;
 using Standard.Agents.Models.Foundations.Contracts;
 using Standard.Agents.Models.Foundations.Gates;
 using Standard.Agents.Models.Foundations.Judges;
+using Standard.Agents.Models.Loggings;
 using Standard.Agents.Models.Orchestrations.Agents;
 using Standard.Agents.Services.Orchestrations.Decision.Guardians;
 using Standard.Agents.Services.Orchestrations.Decision.Inferences;
@@ -277,6 +278,10 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
     {
         context = FreshOfLastTurn(context);
 
+        // Asked before screening, because screening is what fills the run's verdicts: a prompt
+        // the run already ruled on is not screened again, and is not accepted again either.
+        bool screenedBefore = WasScreenedBefore(context.Prompt);
+
         string verdict = await this.guardianService.ScreenAsync(context.Prompt);
 
         AgentContext? refused = await RefusedByGateAsync(context, verdict);
@@ -294,7 +299,10 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
 
         // A request the gate let in was never voiced, so a consumer could show a refusal and
         // never an acceptance (SPEC.md §4.14.2). A route is an acceptance with a label.
-        yield return Signalled("gate accepted the request", AgentSignalKind.GateAccepted);
+        if (screenedBefore is false)
+        {
+            yield return Signalled("gate accepted the request", AgentSignalKind.GateAccepted);
+        }
 
         (AgentContext resolvedContext, bool isTerminal) =
             await ResolveSkillConflictAsync(context);
@@ -397,6 +405,11 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
             ? decided with { Status = AgentStatus.Working }
             : decided);
     }
+
+    // A request screened once is accepted or refused once (SPEC.md §4.14.2): a later turn of
+    // the same run reads the verdict the run already holds, and that is not a new decision.
+    private static bool WasScreenedBefore(string prompt) =>
+        AgentRun.Current?.TryGetVerdict(prompt, out _) is true;
 
     // A status that voices a guardian's ruling, carrying the ruling as data beside the prose
     // (SPEC.md §4.14.2). The guardians' rulings name their own subject, so it carries none.
