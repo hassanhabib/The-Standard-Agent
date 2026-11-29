@@ -74,4 +74,34 @@ public partial class DirectionCoordinationServiceTests
         signalledBeforeTheAct.Should().Be(1,
             because: "the start is said before the act runs, and the completion after it");
     }
+
+    [Fact]
+    public async Task ShouldNotSignalToolStartedForAReplayOnActAsync()
+    {
+        // given
+        AgentContext inputContext = CreateContextWithDirection("calculator", "1+1");
+
+        this.internalToolServiceMock.Setup(service =>
+            service.HandlesAsync("calculator"))
+                .ReturnsAsync(true);
+
+        this.internalToolServiceMock.Setup(service =>
+            service.RunAsync("calculator", "1+1"))
+                .ReturnsAsync("2");
+
+        using IDisposable run = AgentRun.Begin();
+        List<AgentStreamEvent> signalled = SignalledOnThisRun();
+
+        // when
+        await this.directionCoordinationService.ActAsync(inputContext);
+        await this.directionCoordinationService.ActAsync(inputContext);
+
+        // then
+        signalled.Count(streamEvent => streamEvent.Signal?.Kind == AgentSignalKind.ToolStarted)
+            .Should().Be(1, because: "a run-once replay does not perform the act again");
+
+        this.internalToolServiceMock.Verify(service =>
+            service.RunAsync("calculator", "1+1"),
+                Times.Once);
+    }
 }
