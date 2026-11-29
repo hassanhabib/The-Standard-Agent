@@ -180,8 +180,7 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
             };
 
             return (revising,
-                [new AgentStreamEvent(
-                    AgentStreamEventType.Status, "judge rejected the draft; revising")]);
+                [Signalled("judge rejected the draft; revising", AgentSignalKind.JudgeRejected)]);
         }
 
         AgentStreamEvent judgeAccepted =
