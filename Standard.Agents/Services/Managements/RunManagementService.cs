@@ -488,6 +488,12 @@ public partial class RunManagementService : IRunManagementService
         if (AgentRun.Current is AgentRun ambientRun)
         {
             ambientRun.Prompt = prompt;
+
+            // A decision made below the loop, a source recalled or an act starting, reaches this
+            // run's stream at the moment it is made, in order with everything else the loop
+            // writes (SPEC.md §4.14.2). Written like every other event, so an abandoned reader
+            // releases it the same way.
+            ambientRun.SignalWriter = streamEvent => events.WriteAsync(streamEvent, abandoned);
         }
 
         await this.loggingBroker.LogResetAsync();
