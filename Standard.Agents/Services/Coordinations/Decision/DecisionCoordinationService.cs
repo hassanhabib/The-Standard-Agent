@@ -221,8 +221,9 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
 
             return (revising,
                 [judgeAccepted,
-                    new AgentStreamEvent(
-                        AgentStreamEventType.Status, "contract rejected the draft; revising")]);
+                    Signalled(
+                        "contract rejected the draft; revising",
+                        AgentSignalKind.ContractRejected)]);
         }
 
         return (null, [judgeAccepted]);
@@ -408,8 +409,9 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
                 Status = AgentStatus.Revising
             });
 
-            yield return new AgentStreamEvent(
-                AgentStreamEventType.Status, "contract rejected the draft; revising");
+            yield return Signalled(
+                "contract rejected the draft; revising",
+                AgentSignalKind.ContractRejected);
 
             yield break;
         }
