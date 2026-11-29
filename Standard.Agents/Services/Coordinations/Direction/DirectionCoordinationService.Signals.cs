@@ -14,6 +14,17 @@ namespace Standard.Agents.Services.Coordinations.Direction;
 // Observability only: nothing here changes a verdict, an observation or a result.
 public partial class DirectionCoordinationService
 {
+    // Why an act was not allowed to run, in the signal's closed vocabulary: a policy refused it
+    // (the policy broker, or a permission mode that refuses what nothing permitted).
+    private const string PolicyDenial = "policy";
+
+    private static ValueTask SignalDeniedAsync(AgentContext context, string reason) =>
+        SignalAsync(
+            $"tool denied: {context.DirectionType} ({reason})",
+            AgentSignalKind.ToolDenied,
+            context,
+            reason);
+
     private static ValueTask SignalStartedAsync(AgentContext context) =>
         SignalAsync($"tool started: {context.DirectionType}", AgentSignalKind.ToolStarted, context);
 

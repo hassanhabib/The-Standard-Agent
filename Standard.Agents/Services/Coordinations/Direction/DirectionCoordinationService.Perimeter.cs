@@ -67,6 +67,8 @@ public partial class DirectionCoordinationService
                 "Direction",
                 $"Policy → DENIED '{effect.ToolName}': {decision.Reason}");
 
+            await SignalDeniedAsync(context, PolicyDenial);
+
             return Denied(context, decision.Reason);
         }
 
@@ -84,6 +86,8 @@ public partial class DirectionCoordinationService
             await this.loggingBroker.LogProcessAsync(
                 "Direction",
                 $"Permissions → DENIED '{effect.ToolName}': nothing explicitly permits it");
+
+            await SignalDeniedAsync(context, PolicyDenial);
 
             return Denied(context, denial);
         }
