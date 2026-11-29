@@ -208,4 +208,36 @@ public class SignalTests
         events.Should().NotContain(streamEvent =>
             streamEvent.Signal != null && streamEvent.Signal.Kind == AgentSignalKind.ToolStarted);
     }
+
+    [Fact]
+    public async Task ShouldSignalToolDeniedBySelectionAsync()
+    {
+        // given
+        var webSearch = new ScriptedTool("web_search", "results");
+
+        StandardAgent agent = AgentThatReplies("ACTION: web_search: weather", "FINAL: 4")
+            .Tool(webSearch)
+            .Tool(new ScriptedTool("calculator", "4"))
+            .OnSelectTools((task, described) =>
+                new ValueTask<IReadOnlyList<string>>(new[] { "calculator" }))
+            .EnforceSelection();
+
+        var expectedSignal = new AgentSignal(
+            AgentSignalKind.ToolDenied, ["web_search"], Reason: "selection");
+
+        // when
+        List<AgentStreamEvent> events = await DrainAsync(agent, "what is 2 + 2?");
+
+        // then
+        AgentStreamEvent denied = events.Single(streamEvent =>
+            streamEvent.Signal?.Kind == AgentSignalKind.ToolDenied);
+
+        denied.Content.Should().Be("tool denied: web_search (selection)");
+        denied.Signal.Should().BeEquivalentTo(expectedSignal);
+        webSearch.ExecutionCount.Should().Be(0);
+
+        events.Where(streamEvent => streamEvent.Signal?.Kind == AgentSignalKind.ToolsOffered)
+            .Should().AllSatisfy(offering =>
+                offering.Signal!.Subjects.Should().Equal("calculator"));
+    }
 }
