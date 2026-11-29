@@ -29,4 +29,15 @@ public partial class RunManagementService
             AgentSignalKind.ApprovalRequired,
             [context.PendingEffect?.ToolName ?? context.DirectionType],
             CallId: CallIdOf(context));
+
+    // Which bound stopped the run, or nothing for a stop that was not a budget's: a cancelled
+    // run or one going in circles stopped for its own reason, and says so in its failure code.
+    private static AgentSignal? BudgetExceeded(string stoppedBecause) =>
+        stoppedBecause switch
+        {
+            TokenBudgetMessage => new(AgentSignalKind.BudgetExceeded, ["tokens"]),
+            CostBudgetMessage => new(AgentSignalKind.BudgetExceeded, ["cost"]),
+            TimeBudgetMessage => new(AgentSignalKind.BudgetExceeded, ["time"]),
+            _ => null
+        };
 }

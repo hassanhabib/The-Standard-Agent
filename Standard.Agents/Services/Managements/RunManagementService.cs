@@ -748,7 +748,11 @@ public partial class RunManagementService : IRunManagementService
             await this.loggingBroker.LogOutcomeAsync($"stopped: {stoppedBecause}");
 
             await events.WriteAsync(
-                new AgentStreamEvent(AgentStreamEventType.Status, stoppedBecause), abandoned);
+                new AgentStreamEvent(AgentStreamEventType.Status, stoppedBecause)
+                {
+                    Signal = BudgetExceeded(stoppedBecause)
+                },
+                abandoned);
 
             context = context with { Status = AgentStatus.Failed };
 
