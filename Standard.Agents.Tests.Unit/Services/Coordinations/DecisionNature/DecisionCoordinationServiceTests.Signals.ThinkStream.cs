@@ -108,4 +108,36 @@ public partial class DecisionCoordinationServiceTests
             service.ScreenAsync(It.IsAny<string>()),
                 Times.Never);
     }
+
+    [Fact]
+    public async Task ShouldSignalJudgeAcceptedWhenTheJudgeApprovesTheDraftOnThinkStreamAsync()
+    {
+        // given
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+        SetupJudgeApproves();
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateStreamAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                    .Returns(ToAsyncStream("FINAL: 42"));
+
+        var expectedSignal = new AgentSignal(AgentSignalKind.JudgeAccepted, []);
+
+        // when
+        IDecisionStream decisionStream =
+            this.decisionCoordinationService.ThinkStreamAsync(inputContext);
+
+        List<AgentStreamEvent> actualEvents = await DrainAsync(decisionStream);
+
+        // then
+        AgentStreamEvent approval = actualEvents.Single(streamEvent =>
+            streamEvent.Content == "judge accepted the draft");
+
+        approval.Type.Should().Be(AgentStreamEventType.Status);
+        approval.Signal.Should().BeEquivalentTo(expectedSignal);
+
+        actualEvents.IndexOf(approval).Should().Be(actualEvents.Count - 1,
+            "the judge rules on the draft after the Brain has written it");
+    }
 }
