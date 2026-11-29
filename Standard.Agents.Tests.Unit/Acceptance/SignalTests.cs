@@ -267,4 +267,36 @@ public class SignalTests
         denied.Signal.Should().BeEquivalentTo(expectedSignal);
         transfer.ExecutionCount.Should().Be(0);
     }
+
+    [Fact]
+    public async Task ShouldSignalRedactedWithLabelsAndNeverTheValueAsync()
+    {
+        // given
+        string secretEmail = "jane@acme.com";
+
+        StandardAgent agent = AgentThatReplies("FINAL: I emailed {{EMAIL_0}} as requested.")
+            .Redact();
+
+        var expectedSignal = new AgentSignal(AgentSignalKind.Redacted, ["EMAIL"]);
+
+        // when
+        List<AgentStreamEvent> events =
+            await DrainAsync(agent, $"please email {secretEmail} the report");
+
+        // then
+        AgentStreamEvent redacted = events.Single(streamEvent =>
+            streamEvent.Signal?.Kind == AgentSignalKind.Redacted);
+
+        redacted.Type.Should().Be(AgentStreamEventType.Status);
+        redacted.Content.Should().Be("redacted: EMAIL");
+        redacted.Signal.Should().BeEquivalentTo(expectedSignal);
+
+        events.Where(streamEvent => streamEvent.Signal is not null)
+            .Should().AllSatisfy(signalled =>
+            {
+                signalled.Content.Should().NotContain(secretEmail);
+                signalled.Signal!.Subjects.Should().NotContain(subject =>
+                    subject.Contains(secretEmail));
+            });
+    }
 }
