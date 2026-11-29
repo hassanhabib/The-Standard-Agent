@@ -33,3 +33,5 @@ override Standard.Agents.Models.Clients.Agents.AgentSignal.GetHashCode() -> int
 override Standard.Agents.Models.Clients.Agents.AgentSignal.ToString() -> string!
 static Standard.Agents.Models.Clients.Agents.AgentSignal.operator !=(Standard.Agents.Models.Clients.Agents.AgentSignal? left, Standard.Agents.Models.Clients.Agents.AgentSignal? right) -> bool
 static Standard.Agents.Models.Clients.Agents.AgentSignal.operator ==(Standard.Agents.Models.Clients.Agents.AgentSignal? left, Standard.Agents.Models.Clients.Agents.AgentSignal? right) -> bool
+Standard.Agents.Models.Loggings.AgentRun.SignalWriter.get -> System.Func<Standard.Agents.Models.Clients.Agents.AgentStreamEvent!, System.Threading.Tasks.ValueTask>?
+Standard.Agents.Models.Loggings.AgentRun.SignalWriter.set -> void
