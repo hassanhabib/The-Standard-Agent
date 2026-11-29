@@ -158,6 +158,10 @@ public partial class DirectionCoordinationService
         // performed blind (F-08).
         string output;
 
+        // Said here and nowhere earlier: every refusal and every replay has returned above, so
+        // an act that starts is an act that runs (SPEC.md §4.14.2).
+        await SignalStartedAsync(context);
+
         try
         {
             output = await RunToolAsync(context);
@@ -190,6 +194,8 @@ public partial class DirectionCoordinationService
 
         await this.loggingBroker.LogPayloadAsync(
             "Direction", $"Tool '{effect.ToolName}' output", output, detail: false);
+
+        await SignalCompletedAsync(context);
 
         return Observed(context, output);
     }
