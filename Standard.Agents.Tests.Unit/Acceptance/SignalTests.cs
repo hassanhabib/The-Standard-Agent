@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------
 
 using FluentAssertions;
+using Standard.Agents.Brokers.Approvals;
 using Standard.Agents.Models.Clients.Agents;
 using Standard.Agents.Tools;
 using Xunit;
@@ -239,5 +240,31 @@ public class SignalTests
         events.Where(streamEvent => streamEvent.Signal?.Kind == AgentSignalKind.ToolsOffered)
             .Should().AllSatisfy(offering =>
                 offering.Signal!.Subjects.Should().Equal("calculator"));
+    }
+
+    [Fact]
+    public async Task ShouldSignalToolDeniedAtThePerimeterWhenApprovalIsRefusedAsync()
+    {
+        // given
+        var transfer = new ScriptedTool("wire_transfer", "transfer complete");
+
+        StandardAgent agent = AgentThatReplies("ACTION: wire_transfer: 10000", "FINAL: declined")
+            .Tool(transfer)
+            .RequireApproval("wire_transfer")
+            .OnApproval(effect => ValueTask.FromResult(ApprovalDecision.Denied));
+
+        var expectedSignal = new AgentSignal(
+            AgentSignalKind.ToolDenied, ["wire_transfer"], Reason: "perimeter");
+
+        // when
+        List<AgentStreamEvent> events = await DrainAsync(agent, "pay the invoice");
+
+        // then
+        AgentStreamEvent denied = events.Single(streamEvent =>
+            streamEvent.Signal?.Kind == AgentSignalKind.ToolDenied);
+
+        denied.Content.Should().Be("tool denied: wire_transfer (perimeter)");
+        denied.Signal.Should().BeEquivalentTo(expectedSignal);
+        transfer.ExecutionCount.Should().Be(0);
     }
 }
