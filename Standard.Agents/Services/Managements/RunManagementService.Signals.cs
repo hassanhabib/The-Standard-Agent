@@ -1,0 +1,32 @@
+// ---------------------------------------------------------------
+// Copyright (c) Hassan Habib All rights reserved.
+// Licensed under the The Standard Software License (TSSL)
+// ---------------------------------------------------------------
+
+using Standard.Agents.Models.Clients.Agents;
+using Standard.Agents.Models.Orchestrations.Agents;
+
+namespace Standard.Agents.Services.Managements;
+
+// Signals (SPEC.md §4.14.2): the loop's decisions as data, on the status events that voice them.
+// A signal is observability and nothing else: it rides the stream beside the prose, never enters
+// the result, the observations or the session, and changes nothing the loop does.
+public partial class RunManagementService
+{
+    private static AgentStreamEvent Signalled(string description, AgentSignal signal) =>
+        new(AgentStreamEventType.Status, description)
+        {
+            Signal = signal
+        };
+
+    // The id the model minted for the call, or nothing on the text protocol, where no call has
+    // one: a consumer pairs a start with its completion by it, and an empty id pairs nothing.
+    private static string? CallIdOf(AgentContext context) =>
+        string.IsNullOrEmpty(context.ToolCallId) ? null : context.ToolCallId;
+
+    private static AgentSignal ApprovalRequired(AgentContext context) =>
+        new(
+            AgentSignalKind.ApprovalRequired,
+            [context.PendingEffect?.ToolName ?? context.DirectionType],
+            CallId: CallIdOf(context));
+}

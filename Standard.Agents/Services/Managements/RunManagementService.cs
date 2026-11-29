@@ -717,9 +717,9 @@ public partial class RunManagementService : IRunManagementService
             if (context.Status is AgentStatus.AwaitingApproval)
             {
                 await events.WriteAsync(
-                    new AgentStreamEvent(
-                        AgentStreamEventType.Status,
-                        "an act is waiting for approval; the run is held"),
+                    Signalled(
+                        "an act is waiting for approval; the run is held",
+                        ApprovalRequired(context)),
                     abandoned);
             }
 
