@@ -1,6 +1,6 @@
 # Season 1 — Your First Agent
 
-7 episodes · 6–9 min each · no profile yet, just a thing that talks
+7 episodes · 6–10 min each · no profile yet, just a thing that talks
 
 The season exists to answer one question a viewer arrives with: *is this going to be another
 framework I have to learn?* The answer is a talking agent in under a minute, and then the same

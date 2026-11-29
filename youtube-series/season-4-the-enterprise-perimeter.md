@@ -1,6 +1,6 @@
 # Season 4 — The Enterprise Perimeter
 
-8 episodes · 10–14 min each · lands the **Enterprise** profile
+8 episodes · 11–19 min each · lands the **Enterprise** profile
 
 The season for people who have to answer to somebody. Every episode here exists because a real
 regulated deployment asks a question the previous three seasons cannot answer: *who did this, on

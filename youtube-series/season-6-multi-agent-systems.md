@@ -1,6 +1,6 @@
 # Season 6 — Multi-Agent Systems
 
-7 episodes · 12–18 min each · the destination the whole series has been walking toward
+7 episodes · 13–17 min, capstone ~25 min · the destination the whole series has been walking toward
 
 Season 3.6 showed that an agent satisfies `ITool`, so an agent can be a tool of another agent. That
 was one episode and a party trick. This season is the engineering.

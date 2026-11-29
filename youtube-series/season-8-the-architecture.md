@@ -1,6 +1,6 @@
 # Season 8 — The Architecture
 
-9 episodes · 10–15 min each · separate playlist, different audience
+9 episodes · 11–15 min each · separate playlist, different audience
 
 Seasons 1–5 were for people *using* the framework. This one is for people **porting it, extending
 it, reviewing it, or deciding whether to trust it** — and for anyone who builds enterprise software

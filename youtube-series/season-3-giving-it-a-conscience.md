@@ -1,6 +1,6 @@
 # Season 3 — Giving It a Conscience
 
-6 episodes · 10–14 min each · lands the **Reliable** profile
+6 episodes · 10–16 min each · lands the **Reliable** profile
 
 The Decision nature, properly. A brain that answers is easy; a brain that can be *stopped before it
 runs* and *overruled after it does* is what separates a demo from a deployment.
