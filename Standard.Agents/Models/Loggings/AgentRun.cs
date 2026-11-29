@@ -103,6 +103,20 @@ public sealed class AgentRun
     public Func<Clients.Agents.AgentStreamEvent, ValueTask>? SignalWriter { get; set; }
 
     /// <summary>
+    /// Says a decision on this run's stream: a status event carrying the short machine-voiced
+    /// <paramref name="description"/> and the <paramref name="signal"/> beside it. Nothing when
+    /// no loop is listening.
+    /// </summary>
+    public ValueTask SignalAsync(string description, Clients.Agents.AgentSignal signal) =>
+        SignalWriter?.Invoke(
+            new Clients.Agents.AgentStreamEvent(
+                Clients.Agents.AgentStreamEventType.Status, description)
+            {
+                Signal = signal
+            })
+            ?? ValueTask.CompletedTask;
+
+    /// <summary>
     /// Starts a run on the calling flow and returns the scope that ends it. Call it from the
     /// coordination loop, before anything the run should be credited with.
     /// </summary>

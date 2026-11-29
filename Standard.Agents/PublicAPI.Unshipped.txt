@@ -35,3 +35,4 @@ static Standard.Agents.Models.Clients.Agents.AgentSignal.operator !=(Standard.Ag
 static Standard.Agents.Models.Clients.Agents.AgentSignal.operator ==(Standard.Agents.Models.Clients.Agents.AgentSignal? left, Standard.Agents.Models.Clients.Agents.AgentSignal? right) -> bool
 Standard.Agents.Models.Loggings.AgentRun.SignalWriter.get -> System.Func<Standard.Agents.Models.Clients.Agents.AgentStreamEvent!, System.Threading.Tasks.ValueTask>?
 Standard.Agents.Models.Loggings.AgentRun.SignalWriter.set -> void
+Standard.Agents.Models.Loggings.AgentRun.SignalAsync(string! description, Standard.Agents.Models.Clients.Agents.AgentSignal! signal) -> System.Threading.Tasks.ValueTask
