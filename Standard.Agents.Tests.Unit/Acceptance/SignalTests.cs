@@ -146,4 +146,36 @@ public class SignalTests
         events.IndexOf(offerings[0]).Should().BeLessThan(firstGate,
             because: "what a turn offers is settled before Decision runs");
     }
+
+    [Fact]
+    public async Task ShouldCarryWhatATurnRecalledOnTheStreamAsync()
+    {
+        // given
+        string secretMemory = "the customer's pin is 4417";
+
+        StandardAgent agent = AgentThatReplies("FINAL: noted")
+            .OnMemory(
+                recall: async () => [secretMemory],
+                remember: async _ => { });
+
+        var expectedSignal = new AgentSignal(AgentSignalKind.Recalled, ["memory"]);
+
+        // when
+        List<AgentStreamEvent> events = await DrainAsync(agent, "what do you remember?");
+
+        // then
+        AgentStreamEvent recalled = events.Single(streamEvent =>
+            streamEvent.Content == "recalled memory");
+
+        recalled.Type.Should().Be(AgentStreamEventType.Status);
+        recalled.Signal.Should().BeEquivalentTo(expectedSignal);
+
+        events.IndexOf(recalled).Should().BeLessThan(
+            events.FindIndex(streamEvent =>
+                streamEvent.Signal?.Kind == AgentSignalKind.ToolsOffered),
+            because: "Data runs before the turn's offering is said");
+
+        events.Should().NotContain(streamEvent => streamEvent.Content.Contains(secretMemory),
+            because: "a signal names the kind of source, never what it said");
+    }
 }
