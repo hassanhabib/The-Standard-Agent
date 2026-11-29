@@ -1,0 +1,26 @@
+{
+  "name": "a-replay-never-signals-started",
+  "description": "SPEC.md 4.14.2, 4.9: the same transfer proposed three times is performed once, and a run-once replay does not perform the act again, so it must not say the act started. One start, one completion.",
+  "generatorReplies": [
+    "ACTION: wire_transfer: 10000",
+    "ACTION: wire_transfer: 10000",
+    "ACTION: wire_transfer:  10000",
+    "FINAL: paid"
+  ],
+  "tools": {
+    "wire_transfer": "transfer complete"
+  },
+  "prompt": "pay the invoice",
+  "streamed": true,
+  "request": {},
+  "expect": {
+    "result": "paid",
+    "toolRunCount": {
+      "wire_transfer": 1
+    },
+    "signalCounts": {
+      "ToolStarted": 1,
+      "ToolCompleted": 1
+    }
+  }
+}

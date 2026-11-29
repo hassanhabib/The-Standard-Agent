@@ -1,0 +1,33 @@
+{
+  "name": "a-held-act-signals-approval-required",
+  "description": "SPEC.md 4.14.2, 4.9: an act held for a person is ApprovalRequired, naming the act, on the status that says the run is held. Waiting is not consent, so the act never starts.",
+  "generatorReplies": [
+    "ACTION: wire_transfer: 10000"
+  ],
+  "tools": {
+    "wire_transfer": "transfer complete"
+  },
+  "prompt": "pay the invoice",
+  "requireApproval": [
+    "wire_transfer"
+  ],
+  "streamed": true,
+  "request": {},
+  "expect": {
+    "resultContains": "waiting for approval",
+    "toolNeverRan": [
+      "wire_transfer"
+    ],
+    "signals": [
+      {
+        "kind": "ApprovalRequired",
+        "subjects": [
+          "wire_transfer"
+        ]
+      }
+    ],
+    "signalCounts": {
+      "ToolStarted": 0
+    }
+  }
+}

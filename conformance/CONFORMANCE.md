@@ -3,7 +3,7 @@
 A **language-neutral** set of behavioral test vectors that any Standard-Agents
 implementation runs to self-certify against
 [`SPEC.md`](https://github.com/hassanhabib/The-Standard-Agent-Specs/blob/main/SPEC.md).
-Eighty-three vectors, four readiness profiles, every vector proven able to fail.
+Ninety-six vectors, four readiness profiles, every vector proven able to fail.
 
 The vectors are the executable half of the specification. Prose can be read two ways; a vector
 cannot, which is why "conformant" here means *this suite passes* rather than *we believe we
@@ -103,6 +103,7 @@ capability it configures did not exist, which is why the early vectors still des
 | `brokerSchemaContains`, `brokerOptionsInclude`, `brokerOptionsExclude` | the surviving schema on the wire, and the passthrough after the core-owned-keys strip |
 | `narrationsContain`, `narrationsExclude` | what the Narration channel carried, in order — and what appeared on **no** stream event at all, which is what proves a withheld narration was withheld rather than rerouted. Requires `"streamed": true`: the batched door produces and discards its events |
 | `usageEvents`, `usageEstimated` | how many Usage events the stream carried, one per model call, each a running total that grows and that carries its total as its text; and whether the last says it was estimated. The numbers themselves are not pinned, because every implementation counts in its own way where nothing was reported. Requires `"streamed": true` (§4.14.1) |
+| `signals`, `signalsExclude`, `signalCounts`, `signalsNeverCarry` | what the loop said it decided (§4.14.2): each `signals` entry (`{kind, subjects?, reason?, hasCallId?}`) found in order among the run's signals, with others allowed between; kinds that must never be said; exact counts per kind; and text that appears in no signal's subjects, reason or call id nor in the text of any event carrying one. Any of them also certifies that every signal rides a `Status` event and that no signal-carrying text became part of the result. Requires `"streamed": true` or `"streamedOutcome": true` |
 
 Two of those are worth singling out, because they are the difference between checking a control and
 checking the *report* of one. `policySawPrincipal` reads the decision's input rather than the audit
@@ -234,6 +235,14 @@ the deterministic core of the Standard.
 | `native-narration-rides-the-result` | A V1 result's narration flows through the same loop seam, and model prose beats the template (§6.0, §6.2) |
 | `the-streamed-outcome-carries-the-pending-call` | The streamed run's completion carries the batched door's outcome — pending call included — while narration flows live (§4.14) |
 | `selection-offers-only-what-the-task-needs` | A run is offered the selected subset; the withheld tool's line reaches no model, and it never runs (§4.15) |
+| `signals-say-what-the-loop-decided` | A run's decisions reach the stream as signals in the order the loop makes them: recalled, gate accepted, tool started and completed, judge accepted; the gate rules once across turns (§4.14.2) |
+| `a-refused-request-signals-gate-refused` | A refusal rides its status as `GateRefused`, and no acceptance, act or judgment is said after it (§4.14.2) |
+| `a-redacted-value-never-reaches-a-signal` | `Redacted` names the label, never the value; the withheld value reaches no signal and no status that carries one (§4.6, §4.14.2) |
+| `a-withheld-act-signals-why` | `ToolsOffered` names exactly the selected tools; an unoffered act is `ToolDenied` with reason `selection` and never starts (§4.14.2, §4.15) |
+| `a-replay-never-signals-started` | A run-once replay does not perform the act again, so it never says `ToolStarted`: one start, one completion (§4.9, §4.14.2) |
+| `a-held-act-signals-approval-required` | An act held for a person is `ApprovalRequired`, naming the act; waiting is not consent, so it never starts (§4.9, §4.14.2) |
+| `a-budget-stop-signals-budget-exceeded` | A budget stop says which bound stopped it, `BudgetExceeded` with `tokens`; a stop carries no `Response` (§4.10, §4.14.2) |
+| `a-rejected-draft-signals-judge-rejected` | A draft sent back is `JudgeRejected` once per rejection, and an always-rejected run never says `JudgeAccepted` (§4.14.2) |
 
 ## Readiness profiles
 

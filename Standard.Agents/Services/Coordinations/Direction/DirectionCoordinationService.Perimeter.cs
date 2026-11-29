@@ -39,6 +39,8 @@ public partial class DirectionCoordinationService
                 "Direction",
                 $"Selection → DENIED '{context.DirectionType}': not offered to this run");
 
+            await SignalDeniedAsync(context, SelectionDenial);
+
             return Denied(context, withheld);
         }
 
@@ -67,6 +69,8 @@ public partial class DirectionCoordinationService
                 "Direction",
                 $"Policy → DENIED '{effect.ToolName}': {decision.Reason}");
 
+            await SignalDeniedAsync(context, PolicyDenial);
+
             return Denied(context, decision.Reason);
         }
 
@@ -85,6 +89,8 @@ public partial class DirectionCoordinationService
                 "Direction",
                 $"Permissions → DENIED '{effect.ToolName}': nothing explicitly permits it");
 
+            await SignalDeniedAsync(context, PolicyDenial);
+
             return Denied(context, denial);
         }
 
@@ -97,12 +103,16 @@ public partial class DirectionCoordinationService
                 return await ReplayedObservedAsync(context, effect, claim.Outcome ?? string.Empty);
 
             case EffectClaimVerdict.InProgress:
+                await SignalDeniedAsync(context, PerimeterDenial);
+
                 return Denied(
                     context,
                     $"'{effect.ToolName}' is already in progress in another run; it was not "
                         + "performed again. Wait for that run, or answer with what you know.");
 
             case EffectClaimVerdict.Unreconciled:
+                await SignalDeniedAsync(context, PerimeterDenial);
+
                 return Unreconciled(context, effect, claim.Record!);
         }
 
@@ -158,6 +168,10 @@ public partial class DirectionCoordinationService
         // performed blind (F-08).
         string output;
 
+        // Said here and nowhere earlier: every refusal and every replay has returned above, so
+        // an act that starts is an act that runs (SPEC.md §4.14.2).
+        await SignalStartedAsync(context);
+
         try
         {
             output = await RunToolAsync(context);
@@ -191,6 +205,8 @@ public partial class DirectionCoordinationService
         await this.loggingBroker.LogPayloadAsync(
             "Direction", $"Tool '{effect.ToolName}' output", output, detail: false);
 
+        await SignalCompletedAsync(context);
+
         return Observed(context, output);
     }
 
@@ -211,6 +227,8 @@ public partial class DirectionCoordinationService
 
             await this.loggingBroker.LogProcessAsync(
                 "Direction", $"Approval → DENIED '{effect.ToolName}'; the claim was released");
+
+            await SignalDeniedAsync(context, PerimeterDenial);
 
             return Denied(context, denial);
         }

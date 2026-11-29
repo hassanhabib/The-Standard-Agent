@@ -1,0 +1,53 @@
+{
+  "name": "signals-say-what-the-loop-decided",
+  "description": "SPEC.md 4.14.2: a run's decisions reach the stream as signals, in a closed vocabulary, in the order the loop makes them. Here a source is recalled, the gate accepts, a tool starts and returns, and the judge accepts the answer. The gate rules once across both turns, because a request screened once is accepted once; the act starts once, because it ran once. The text protocol mints no call id, so none is claimed.",
+  "generatorReplies": [
+    "ACTION: calculator: 1+1",
+    "FINAL: 2"
+  ],
+  "tools": {
+    "calculator": "2"
+  },
+  "prompt": "what is 1+1",
+  "memories": [
+    "the user prefers short answers"
+  ],
+  "streamed": true,
+  "request": {},
+  "expect": {
+    "result": "2",
+    "signals": [
+      {
+        "kind": "Recalled",
+        "subjects": [
+          "memory"
+        ]
+      },
+      {
+        "kind": "GateAccepted"
+      },
+      {
+        "kind": "ToolStarted",
+        "subjects": [
+          "calculator"
+        ],
+        "hasCallId": false
+      },
+      {
+        "kind": "ToolCompleted",
+        "subjects": [
+          "calculator"
+        ]
+      },
+      {
+        "kind": "JudgeAccepted"
+      }
+    ],
+    "signalCounts": {
+      "GateAccepted": 1,
+      "ToolStarted": 1,
+      "ToolCompleted": 1,
+      "JudgeAccepted": 1
+    }
+  }
+}

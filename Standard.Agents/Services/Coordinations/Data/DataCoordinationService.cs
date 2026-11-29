@@ -6,7 +6,9 @@
 using Standard.Agents.Brokers.Loggings;
 using Standard.Agents.Models.Brokers.Generators.V1;
 using Standard.Agents.Models.Brokers.Sessions;
+using Standard.Agents.Models.Clients.Agents;
 using Standard.Agents.Models.Foundations.Knowledges;
+using Standard.Agents.Models.Loggings;
 using Standard.Agents.Models.Orchestrations.Agents;
 using Standard.Agents.Services.Orchestrations.Data.Recollections;
 using Standard.Agents.Services.Orchestrations.Data.Retrievals;
@@ -62,6 +64,12 @@ public partial class DataCoordinationService : IDataCoordinationService
         await this.loggingBroker.LogPayloadAsync(
             "Data", "System prompt sent to Decision", systemPrompt, detail: true);
 
+        await SignalRecalledAsync(
+            skills: string.IsNullOrWhiteSpace(systemPrompt) is false,
+            knowledge: knowledge.Count > 0,
+            memory: memories.Count > 0,
+            session: context.History.Count > 0);
+
         return context with
         {
             SystemPrompt = systemPrompt,
@@ -69,6 +77,39 @@ public partial class DataCoordinationService : IDataCoordinationService
             GroundingSources = WithGroundingSources(context.GroundingSources, knowledge)
         };
     });
+
+    // Which kinds of source contributed to this turn, once per kind and in a fixed order, and
+    // never what they said (SPEC.md §4.14.2): a signal is observability, and the content belongs
+    // to the Brain's context alone.
+    private static async ValueTask SignalRecalledAsync(
+        bool skills,
+        bool knowledge,
+        bool memory,
+        bool session)
+    {
+        if (AgentRun.Current is not AgentRun run)
+        {
+            return;
+        }
+
+        (string Kind, bool Contributed)[] sources =
+        [
+            ("skills", skills),
+            ("knowledge", knowledge),
+            ("memory", memory),
+            ("session", session)
+        ];
+
+        foreach ((string kind, bool contributed) in sources)
+        {
+            if (contributed)
+            {
+                await run.SignalAsync(
+                    $"recalled {kind}",
+                    new AgentSignal(AgentSignalKind.Recalled, [kind]));
+            }
+        }
+    }
 
     // Each source once, in the order first recalled, and never an empty one: a passage whose
     // origin is unknown can never be cited (SPEC.md §3.2, §3.7). Recall runs every turn, so what

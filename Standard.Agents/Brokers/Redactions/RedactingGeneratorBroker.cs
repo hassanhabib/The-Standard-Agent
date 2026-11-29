@@ -39,10 +39,14 @@ public sealed class RedactingGeneratorBroker : IGeneratorBroker
         // The vault is per call. Two prompts share it, so the same value redacts to the same
         // token in both and the model can still tell they refer to one thing.
         var vault = new Dictionary<string, string>();
+        string redactedSystemPrompt = this.redactionBroker.Redact(systemPrompt, vault);
+        string redactedUserPrompt = this.redactionBroker.Redact(userPrompt, vault);
+
+        await RedactionSignals.SignalAsync(vault);
 
         string reply = await this.generatorBroker.GenerateAsync(
-            this.redactionBroker.Redact(systemPrompt, vault),
-            this.redactionBroker.Redact(userPrompt, vault));
+            redactedSystemPrompt,
+            redactedUserPrompt);
 
         return this.redactionBroker.Rehydrate(reply, vault);
     }
@@ -56,10 +60,14 @@ public sealed class RedactingGeneratorBroker : IGeneratorBroker
         ResolvedInference inference)
     {
         var vault = new Dictionary<string, string>();
+        string redactedSystemPrompt = this.redactionBroker.Redact(systemPrompt, vault);
+        string redactedUserPrompt = this.redactionBroker.Redact(userPrompt, vault);
+
+        await RedactionSignals.SignalAsync(vault);
 
         string reply = await this.generatorBroker.GenerateAsync(
-            this.redactionBroker.Redact(systemPrompt, vault),
-            this.redactionBroker.Redact(userPrompt, vault),
+            redactedSystemPrompt,
+            redactedUserPrompt,
             inference);
 
         return this.redactionBroker.Rehydrate(reply, vault);
@@ -88,6 +96,8 @@ public sealed class RedactingGeneratorBroker : IGeneratorBroker
 
         string redactedSystemPrompt = this.redactionBroker.Redact(systemPrompt, vault);
         string redactedUserPrompt = this.redactionBroker.Redact(userPrompt, vault);
+
+        await RedactionSignals.SignalAsync(vault);
 
         IAsyncEnumerable<string> tokens = inference is null
             ? this.generatorBroker.GenerateStreamAsync(

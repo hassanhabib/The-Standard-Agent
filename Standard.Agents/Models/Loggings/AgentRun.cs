@@ -94,6 +94,29 @@ public sealed class AgentRun
     public IReadOnlyList<Brokers.Mcps.McpTool> RemoteTools { get; set; } = [];
 
     /// <summary>
+    /// Where this run's signals go (SPEC.md §4.14.2): set by the loop to its own stream, so a
+    /// decision made two tiers below it, an act starting or values tokenized, reaches the stream
+    /// at the moment it is made. Riding the run for the same reason the offering does: the
+    /// deciders sit below the loop, and none should gain a parameter for it. <c>null</c> outside
+    /// a loop, where a signal goes nowhere.
+    /// </summary>
+    public Func<Clients.Agents.AgentStreamEvent, ValueTask>? SignalWriter { get; set; }
+
+    /// <summary>
+    /// Says a decision on this run's stream: a status event carrying the short machine-voiced
+    /// <paramref name="description"/> and the <paramref name="signal"/> beside it. Nothing when
+    /// no loop is listening.
+    /// </summary>
+    public ValueTask SignalAsync(string description, Clients.Agents.AgentSignal signal) =>
+        SignalWriter?.Invoke(
+            new Clients.Agents.AgentStreamEvent(
+                Clients.Agents.AgentStreamEventType.Status, description)
+            {
+                Signal = signal
+            })
+            ?? ValueTask.CompletedTask;
+
+    /// <summary>
     /// Starts a run on the calling flow and returns the scope that ends it. Call it from the
     /// coordination loop, before anything the run should be credited with.
     /// </summary>

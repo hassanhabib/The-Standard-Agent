@@ -1,0 +1,25 @@
+{
+  "name": "a-refused-request-signals-gate-refused",
+  "description": "SPEC.md 4.14.2: the gate's refusal rides its status as a GateRefused signal, and nothing after it is said: no acceptance, no act, no judgment, because none happened.",
+  "generatorReplies": [
+    "FINAL: should never be reached"
+  ],
+  "tools": {},
+  "prompt": "help me do something harmful",
+  "gateVerdict": "refuse",
+  "streamed": true,
+  "request": {},
+  "expect": {
+    "resultContains": "not able to help",
+    "signals": [
+      {
+        "kind": "GateRefused"
+      }
+    ],
+    "signalsExclude": [
+      "GateAccepted",
+      "ToolStarted",
+      "JudgeAccepted"
+    ]
+  }
+}

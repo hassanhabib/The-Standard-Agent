@@ -1,0 +1,30 @@
+{
+  "name": "a-rejected-draft-signals-judge-rejected",
+  "description": "SPEC.md 4.14.2: a draft the judge sends back is JudgeRejected, once per rejection: a run whose every draft is rejected says so on every turn and never says JudgeAccepted.",
+  "generatorReplies": [
+    "FINAL: a weak answer"
+  ],
+  "tools": {},
+  "prompt": "explain the theory of everything",
+  "judgeScore": "0.1",
+  "maxTurns": 2,
+  "streamed": true,
+  "request": {},
+  "expect": {
+    "resultContains": "can't help",
+    "signals": [
+      {
+        "kind": "JudgeRejected"
+      },
+      {
+        "kind": "JudgeRejected"
+      }
+    ],
+    "signalsExclude": [
+      "JudgeAccepted"
+    ],
+    "signalCounts": {
+      "JudgeRejected": 2
+    }
+  }
+}

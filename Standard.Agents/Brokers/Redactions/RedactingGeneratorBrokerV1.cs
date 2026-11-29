@@ -53,6 +53,8 @@ public sealed class RedactingGeneratorBrokerV1 : IGeneratorBrokerV1
         IReadOnlyList<ConversationMessage> redactedMessages =
             [.. messages.Select(message => RedactMessage(message, vault))];
 
+        await RedactionSignals.SignalAsync(vault);
+
         GenerationResult result = inference is null
             ? await this.generatorBroker.GenerateAsync(redactedMessages, tools)
             : await this.generatorBroker.GenerateAsync(redactedMessages, tools, inference);

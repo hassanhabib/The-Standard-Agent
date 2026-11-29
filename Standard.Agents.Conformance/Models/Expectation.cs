@@ -157,4 +157,21 @@ public sealed record Expectation(
     //                    reported. The scripted Brain reports nothing, so every count here is
     //                    estimated, and one presented as a measurement fails.
     int? UsageEvents = null,
-    bool? UsageEstimated = null);
+    bool? UsageEstimated = null,
+
+    // Signals (SPEC.md §4.14.2, v1.19), observable only on a streamed run. Any of these also
+    // certifies that every signal rides a Status event and that no signal-carrying text became
+    // part of the result.
+    //
+    //   Signals           — each entry must be found, in order, among the run's signals; signals
+    //                       the vector does not list may appear between them.
+    //   SignalsExclude    — kinds that must appear on no event at all.
+    //   SignalCounts      — exactly how many signals of each named kind the run carried: a
+    //                       decision is said once per decision, a replay never starts an act.
+    //   SignalsNeverCarry — text that must appear in no signal's subjects, reason or call id, nor
+    //                       in the text of any event carrying one: what redaction withheld from
+    //                       the Brain must not reach the stream as observability instead.
+    List<SignalExpectation>? Signals = null,
+    List<string>? SignalsExclude = null,
+    Dictionary<string, int>? SignalCounts = null,
+    string? SignalsNeverCarry = null);

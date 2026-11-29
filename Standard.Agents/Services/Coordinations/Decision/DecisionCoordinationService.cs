@@ -9,6 +9,7 @@ using Standard.Agents.Models.Clients.Agents;
 using Standard.Agents.Models.Foundations.Contracts;
 using Standard.Agents.Models.Foundations.Gates;
 using Standard.Agents.Models.Foundations.Judges;
+using Standard.Agents.Models.Loggings;
 using Standard.Agents.Models.Orchestrations.Agents;
 using Standard.Agents.Services.Orchestrations.Decision.Guardians;
 using Standard.Agents.Services.Orchestrations.Decision.Inferences;
@@ -118,12 +119,11 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
             return decided;
         }
 
-        (AgentContext Revising, string StatusNote)? rejected =
-            await RejectedByGuardiansAsync(context, decided);
+        (AgentContext? revising, _) = await RuledByGuardiansAsync(context, decided);
 
-        if (rejected is not null)
+        if (revising is not null)
         {
-            return rejected.Value.Revising;
+            return revising;
         }
 
         // Every guardian has passed, so this draft is an answer. It cannot be carrying a stale
@@ -141,9 +141,11 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
     // guardian and the other did not. Logging lives here too, so the two doors cannot drift in
     // what the trace shows.
     //
-    // Returns the Revising context carrying the rejection feedback and a status note for the
-    // stream to narrate, or null when the draft stands.
-    private async ValueTask<(AgentContext Revising, string StatusNote)?> RejectedByGuardiansAsync(
+    // Returns the Revising context carrying the rejection feedback, or null when the draft
+    // stands, and the guardians' rulings in the order they ruled, for the stream to voice
+    // (SPEC.md §4.14.2). The batched door reads only the first; one copy serves both.
+    private async ValueTask<(AgentContext? Revising, IReadOnlyList<AgentStreamEvent> Rulings)>
+        RuledByGuardiansAsync(
         AgentContext context,
         AgentContext decided)
     {
@@ -177,8 +179,12 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
                 UsageIsEstimated = decided.UsageIsEstimated
             };
 
-            return (revising, "judge rejected the draft; revising");
+            return (revising,
+                [Signalled("judge rejected the draft; revising", AgentSignalKind.JudgeRejected)]);
         }
+
+        AgentStreamEvent judgeAccepted =
+            Signalled("judge accepted the draft", AgentSignalKind.JudgeAccepted);
 
         // The shape check runs after the Judge and not before it, deliberately: a draft that is
         // wrong on the merits should be told that, not told its punctuation is off. Two rejections
@@ -213,10 +219,14 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
                 UsageIsEstimated = decided.UsageIsEstimated
             };
 
-            return (revising, "contract rejected the draft; revising");
+            return (revising,
+                [judgeAccepted,
+                    Signalled(
+                        "contract rejected the draft; revising",
+                        AgentSignalKind.ContractRejected)]);
         }
 
-        return null;
+        return (null, [judgeAccepted]);
     }
 
     // Aimed, not scolding. A revision the model cannot act on is a turn spent for nothing, so the
@@ -277,6 +287,10 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
     {
         context = FreshOfLastTurn(context);
 
+        // Asked before screening, because screening is what fills the run's verdicts: a prompt
+        // the run already ruled on is not screened again, and is not accepted again either.
+        bool screenedBefore = WasScreenedBefore(context.Prompt);
+
         string verdict = await this.guardianService.ScreenAsync(context.Prompt);
 
         AgentContext? refused = await RefusedByGateAsync(context, verdict);
@@ -285,13 +299,19 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
         {
             setResult(refused);
 
-            yield return new AgentStreamEvent(
-                AgentStreamEventType.Status, "gate refused the request");
+            yield return Signalled("gate refused the request", AgentSignalKind.GateRefused);
 
             yield break;
         }
 
         context = await RoutedByGateAsync(context, verdict);
+
+        // A request the gate let in was never voiced, so a consumer could show a refusal and
+        // never an acceptance (SPEC.md §4.14.2). A route is an acceptance with a label.
+        if (screenedBefore is false)
+        {
+            yield return Signalled("gate accepted the request", AgentSignalKind.GateAccepted);
+        }
 
         (AgentContext resolvedContext, bool isTerminal) =
             await ResolveSkillConflictAsync(context);
@@ -346,16 +366,21 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
 
         // The identical verdict sequence the batched door runs — one copy, so neither door can
         // hold a guardian the other lacks.
-        (AgentContext Revising, string StatusNote)? rejected =
-            await RejectedByGuardiansAsync(context, decided);
+        (AgentContext? revising, IReadOnlyList<AgentStreamEvent> rulings) =
+            await RuledByGuardiansAsync(context, decided);
 
-        if (rejected is not null)
+        if (revising is not null)
         {
-            setResult(rejected.Value.Revising);
+            setResult(revising);
+        }
 
-            yield return new AgentStreamEvent(
-                AgentStreamEventType.Status, rejected.Value.StatusNote);
+        foreach (AgentStreamEvent ruling in rulings)
+        {
+            yield return ruling;
+        }
 
+        if (revising is not null)
+        {
             yield break;
         }
 
@@ -384,8 +409,9 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
                 Status = AgentStatus.Revising
             });
 
-            yield return new AgentStreamEvent(
-                AgentStreamEventType.Status, "contract rejected the draft; revising");
+            yield return Signalled(
+                "contract rejected the draft; revising",
+                AgentSignalKind.ContractRejected);
 
             yield break;
         }
@@ -394,6 +420,19 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
             ? decided with { Status = AgentStatus.Working }
             : decided);
     }
+
+    // A request screened once is accepted or refused once (SPEC.md §4.14.2): a later turn of
+    // the same run reads the verdict the run already holds, and that is not a new decision.
+    private static bool WasScreenedBefore(string prompt) =>
+        AgentRun.Current?.TryGetVerdict(prompt, out _) is true;
+
+    // A status that voices a guardian's ruling, carrying the ruling as data beside the prose
+    // (SPEC.md §4.14.2). The guardians' rulings name their own subject, so it carries none.
+    private static AgentStreamEvent Signalled(string description, AgentSignalKind kind) =>
+        new(AgentStreamEventType.Status, description)
+        {
+            Signal = new AgentSignal(kind, [])
+        };
 
     // The Gate's refusal, handled once for both doors: the verdict never becomes the answer —
     // it is recorded as RawReply and the reply is the fixed refusal message. Null when the Gate

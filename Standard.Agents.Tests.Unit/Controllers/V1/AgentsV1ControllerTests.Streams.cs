@@ -24,6 +24,16 @@ public partial class AgentsV1ControllerTests
         yield return new AgentStreamEvent(AgentStreamEventType.Response, "line one\nline two");
     }
 
+    private static async IAsyncEnumerable<AgentStreamEvent> SignalledStart()
+    {
+        await Task.CompletedTask;
+
+        yield return new AgentStreamEvent(AgentStreamEventType.Status, "tool started: calculator")
+        {
+            Signal = new AgentSignal(AgentSignalKind.ToolStarted, ["calculator"], CallId: "call_7")
+        };
+    }
+
     private AgentsV1Controller CreateStreamingController(MemoryStream responseBody) =>
         new(this.agentMock.Object)
         {
@@ -65,6 +75,32 @@ public partial class AgentsV1ControllerTests
         streamed.Should().Be(
             "event: Thinking\ndata: considering\n\n"
                 + "event: Response\ndata: line one\ndata: line two\n\n");
+    }
+
+    // Signals cross HTTP too (SPEC.md §4.14.2): every door that yields events carries them. The
+    // signal rides its Status frame as a field of its own, which a client that reads only the
+    // event name and data ignores, as the SSE specification requires of an unknown field.
+    [Fact]
+    public async Task ShouldCarryASignalOnItsStatusFrameOnPostStreamAsync()
+    {
+        // given
+        using var responseBody = new MemoryStream();
+        AgentsV1Controller streamingController = CreateStreamingController(responseBody);
+
+        this.agentMock.Setup(agent =>
+            agent.StreamPromptAsync(It.IsAny<PromptRequest>(), It.IsAny<CancellationToken>()))
+                .Returns(SignalledStart());
+
+        // when
+        await streamingController.PostStreamAsync(CreateFullRequest());
+
+        // then
+        string streamed = System.Text.Encoding.UTF8.GetString(responseBody.ToArray());
+
+        streamed.Should().Be(
+            "event: Status\ndata: tool started: calculator\n"
+                + "signal: {\"kind\":\"ToolStarted\",\"subjects\":[\"calculator\"],"
+                + "\"callId\":\"call_7\",\"reason\":null}\n\n");
     }
 
     [Fact]

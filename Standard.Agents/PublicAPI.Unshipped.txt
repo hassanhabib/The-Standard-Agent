@@ -1,1 +1,38 @@
 #nullable enable
+Standard.Agents.Models.Clients.Agents.AgentSignal
+Standard.Agents.Models.Clients.Agents.AgentSignal.<Clone>$() -> Standard.Agents.Models.Clients.Agents.AgentSignal!
+Standard.Agents.Models.Clients.Agents.AgentSignal.AgentSignal(Standard.Agents.Models.Clients.Agents.AgentSignalKind Kind, System.Collections.Generic.IReadOnlyList<string!>! Subjects, string? CallId = null, string? Reason = null) -> void
+Standard.Agents.Models.Clients.Agents.AgentSignal.CallId.get -> string?
+Standard.Agents.Models.Clients.Agents.AgentSignal.CallId.init -> void
+Standard.Agents.Models.Clients.Agents.AgentSignal.Deconstruct(out Standard.Agents.Models.Clients.Agents.AgentSignalKind Kind, out System.Collections.Generic.IReadOnlyList<string!>! Subjects, out string? CallId, out string? Reason) -> void
+Standard.Agents.Models.Clients.Agents.AgentSignal.Equals(Standard.Agents.Models.Clients.Agents.AgentSignal? other) -> bool
+Standard.Agents.Models.Clients.Agents.AgentSignal.Kind.get -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignal.Kind.init -> void
+Standard.Agents.Models.Clients.Agents.AgentSignal.Reason.get -> string?
+Standard.Agents.Models.Clients.Agents.AgentSignal.Reason.init -> void
+Standard.Agents.Models.Clients.Agents.AgentSignal.Subjects.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Standard.Agents.Models.Clients.Agents.AgentSignal.Subjects.init -> void
+Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.ApprovalRequired = 9 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.BudgetExceeded = 12 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.ContractRejected = 6 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.GateAccepted = 1 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.GateRefused = 2 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.JudgeAccepted = 4 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.JudgeRejected = 5 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.Recalled = 0 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.Redacted = 3 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.ToolCompleted = 11 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.ToolDenied = 8 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.ToolStarted = 10 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.ToolsOffered = 7 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind
+Standard.Agents.Models.Clients.Agents.AgentStreamEvent.Signal.get -> Standard.Agents.Models.Clients.Agents.AgentSignal?
+Standard.Agents.Models.Clients.Agents.AgentStreamEvent.Signal.init -> void
+override Standard.Agents.Models.Clients.Agents.AgentSignal.Equals(object? obj) -> bool
+override Standard.Agents.Models.Clients.Agents.AgentSignal.GetHashCode() -> int
+override Standard.Agents.Models.Clients.Agents.AgentSignal.ToString() -> string!
+static Standard.Agents.Models.Clients.Agents.AgentSignal.operator !=(Standard.Agents.Models.Clients.Agents.AgentSignal? left, Standard.Agents.Models.Clients.Agents.AgentSignal? right) -> bool
+static Standard.Agents.Models.Clients.Agents.AgentSignal.operator ==(Standard.Agents.Models.Clients.Agents.AgentSignal? left, Standard.Agents.Models.Clients.Agents.AgentSignal? right) -> bool
+Standard.Agents.Models.Loggings.AgentRun.SignalWriter.get -> System.Func<Standard.Agents.Models.Clients.Agents.AgentStreamEvent!, System.Threading.Tasks.ValueTask>?
+Standard.Agents.Models.Loggings.AgentRun.SignalWriter.set -> void
+Standard.Agents.Models.Loggings.AgentRun.SignalAsync(string! description, Standard.Agents.Models.Clients.Agents.AgentSignal! signal) -> System.Threading.Tasks.ValueTask

@@ -84,6 +84,8 @@ public class AgentsController : ControllerBase
             frame.Append("data: ").Append(contentLine).Append('\n');
         }
 
+        ServerSentSignals.AppendSignal(frame, streamEvent);
+
         frame.Append('\n');
 
         return frame.ToString();

@@ -1,0 +1,47 @@
+{
+  "name": "a-withheld-act-signals-why",
+  "description": "SPEC.md 4.14.2, 4.15: ToolsOffered names exactly what the turn advertised after selection, and an act the offering did not include is ToolDenied with the reason selection. It never starts, so ToolStarted is never said.",
+  "generatorReplies": [
+    "ACTION: almanac: spring",
+    "FINAL: 4183"
+  ],
+  "tools": {
+    "calculator": "4183",
+    "almanac": "never needed"
+  },
+  "toolDescriptions": {
+    "calculator": "Evaluates arithmetic expressions.",
+    "almanac": "Consults the stars for planting seasons."
+  },
+  "prompt": "what is 47 times 89?",
+  "selectTools": [
+    "calculator"
+  ],
+  "enforceSelection": true,
+  "streamed": true,
+  "request": {},
+  "expect": {
+    "result": "4183",
+    "toolNeverRan": [
+      "almanac"
+    ],
+    "signals": [
+      {
+        "kind": "ToolsOffered",
+        "subjects": [
+          "calculator"
+        ]
+      },
+      {
+        "kind": "ToolDenied",
+        "subjects": [
+          "almanac"
+        ],
+        "reason": "selection"
+      }
+    ],
+    "signalCounts": {
+      "ToolStarted": 0
+    }
+  }
+}

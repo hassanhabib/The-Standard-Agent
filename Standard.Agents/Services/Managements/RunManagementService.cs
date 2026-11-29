@@ -488,6 +488,12 @@ public partial class RunManagementService : IRunManagementService
         if (AgentRun.Current is AgentRun ambientRun)
         {
             ambientRun.Prompt = prompt;
+
+            // A decision made below the loop, a source recalled or an act starting, reaches this
+            // run's stream at the moment it is made, in order with everything else the loop
+            // writes (SPEC.md §4.14.2). Written like every other event, so an abandoned reader
+            // releases it the same way.
+            ambientRun.SignalWriter = streamEvent => events.WriteAsync(streamEvent, abandoned);
         }
 
         await this.loggingBroker.LogResetAsync();
@@ -512,6 +518,10 @@ public partial class RunManagementService : IRunManagementService
 
         IReadOnlyList<string> describedToolNames = DescribedToolNames(remoteTools);
 
+        // What every turn of this run offers the Brain, said before each Decision (SPEC.md
+        // §4.14.2): every described tool, or the selected subset when a selector ran below.
+        IReadOnlyList<string> offeredToolNames = describedToolNames;
+
         if (AgentRun.Current is AgentRun discoveringRun)
         {
             discoveringRun.RemoteTools = remoteTools;
@@ -528,6 +538,7 @@ public partial class RunManagementService : IRunManagementService
                 .Where(name => chosen.Contains(name, StringComparer.OrdinalIgnoreCase))];
 
             selectingRun.OfferedTools = offered;
+            offeredToolNames = offered;
 
             await this.loggingBroker.LogProcessAsync(
                 "Run",
@@ -602,6 +613,15 @@ public partial class RunManagementService : IRunManagementService
 
             await this.loggingBroker.LogStepAsync(AgentStep.Data);
             context = await RecallOrUnwindAsync(context);
+
+            AgentSignal? toolsOffered = ToolsOffered(offeredToolNames);
+
+            if (toolsOffered is not null)
+            {
+                await events.WriteAsync(
+                    Signalled(ToolsOfferedDescription(offeredToolNames), toolsOffered),
+                    abandoned);
+            }
 
             await this.loggingBroker.LogStepAsync(AgentStep.Decision);
 
@@ -717,9 +737,9 @@ public partial class RunManagementService : IRunManagementService
             if (context.Status is AgentStatus.AwaitingApproval)
             {
                 await events.WriteAsync(
-                    new AgentStreamEvent(
-                        AgentStreamEventType.Status,
-                        "an act is waiting for approval; the run is held"),
+                    Signalled(
+                        "an act is waiting for approval; the run is held",
+                        ApprovalRequired(context)),
                     abandoned);
             }
 
@@ -748,7 +768,11 @@ public partial class RunManagementService : IRunManagementService
             await this.loggingBroker.LogOutcomeAsync($"stopped: {stoppedBecause}");
 
             await events.WriteAsync(
-                new AgentStreamEvent(AgentStreamEventType.Status, stoppedBecause), abandoned);
+                new AgentStreamEvent(AgentStreamEventType.Status, stoppedBecause)
+                {
+                    Signal = BudgetExceeded(stoppedBecause)
+                },
+                abandoned);
 
             context = context with { Status = AgentStatus.Failed };
 
