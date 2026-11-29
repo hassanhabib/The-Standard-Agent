@@ -1,0 +1,93 @@
+// ---------------------------------------------------------------
+// Copyright (c) Hassan Habib All rights reserved.
+// Licensed under the The Standard Software License (TSSL)
+// ---------------------------------------------------------------
+
+using FluentAssertions;
+using Standard.Agents.Models.Clients.Agents;
+using Standard.Agents.Tools;
+using Xunit;
+
+namespace Standard.Agents.Tests.Unit.Acceptance;
+
+// Signals, end to end (SPEC.md §4.14.2). The stream's status events were prose written for a
+// person, so a consumer that is not one, a dashboard or a studio drawing the run, learned what
+// the loop decided by parsing a sentence. A signal is the same moment as data, in a closed
+// vocabulary, carried beside the prose and never instead of it.
+public class SignalTests
+{
+    private sealed class ScriptedTool : ITool
+    {
+        private readonly string output;
+
+        public ScriptedTool(string name, string output)
+        {
+            Name = name;
+            this.output = output;
+        }
+
+        public string Name { get; }
+        public string Description => "A scripted tool.";
+
+        public int ExecutionCount { get; private set; }
+
+        public ValueTask<string> ExecuteAsync(string input)
+        {
+            ExecutionCount++;
+
+            return ValueTask.FromResult(this.output);
+        }
+    }
+
+    private static StandardAgent AgentThatReplies(params string[] replies)
+    {
+        var scriptedReplies = new Queue<string>(replies);
+
+        return new StandardAgent()
+            .OnBrain(async (_, _) =>
+                scriptedReplies.Count > 1 ? scriptedReplies.Dequeue() : scriptedReplies.Peek());
+    }
+
+    private static async ValueTask<List<AgentStreamEvent>> DrainAsync(
+        StandardAgent agent, string prompt)
+    {
+        List<AgentStreamEvent> events = [];
+
+        await foreach (AgentStreamEvent streamEvent in agent.StreamPromptAsync(prompt))
+        {
+            events.Add(streamEvent);
+        }
+
+        return events;
+    }
+
+    private static List<AgentSignal> SignalsOf(IEnumerable<AgentStreamEvent> events) =>
+        [.. events
+            .Where(streamEvent => streamEvent.Signal is not null)
+            .Select(streamEvent => streamEvent.Signal!)];
+
+    [Fact]
+    public async Task ShouldSignalApprovalRequiredOnTheHeldStatusAsync()
+    {
+        // given
+        var tool = new ScriptedTool("wire_transfer", "transfer complete");
+
+        StandardAgent agent = AgentThatReplies("ACTION: wire_transfer: 10000")
+            .Tool(tool)
+            .RequireApproval("wire_transfer");
+
+        var expectedSignal =
+            new AgentSignal(AgentSignalKind.ApprovalRequired, ["wire_transfer"]);
+
+        // when
+        List<AgentStreamEvent> events = await DrainAsync(agent, "pay the invoice");
+
+        // then
+        AgentStreamEvent held = events.Single(streamEvent =>
+            streamEvent.Content == "an act is waiting for approval; the run is held");
+
+        held.Type.Should().Be(AgentStreamEventType.Status);
+        held.Signal.Should().BeEquivalentTo(expectedSignal);
+        tool.ExecutionCount.Should().Be(0);
+    }
+}
