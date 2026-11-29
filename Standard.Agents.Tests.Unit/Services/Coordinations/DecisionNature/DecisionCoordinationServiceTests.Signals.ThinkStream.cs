@@ -6,6 +6,7 @@
 using FluentAssertions;
 using Moq;
 using Standard.Agents.Models.Clients.Agents;
+using Standard.Agents.Models.Foundations.Judges;
 using Standard.Agents.Models.Loggings;
 using Standard.Agents.Models.Orchestrations.Agents;
 using Standard.Agents.Services.Coordinations.Decision;
@@ -139,5 +140,38 @@ public partial class DecisionCoordinationServiceTests
 
         actualEvents.IndexOf(approval).Should().Be(actualEvents.Count - 1,
             "the judge rules on the draft after the Brain has written it");
+    }
+
+    [Fact]
+    public async Task ShouldSignalJudgeRejectedOnTheRevisionStatusOnThinkStreamAsync()
+    {
+        // given
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+
+        this.judgeServiceMock.Setup(service =>
+            service.EvaluateAsync(It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(new Judgement { Score = 0.1, Reason = "off topic" });
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateStreamAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                    .Returns(ToAsyncStream("FINAL: 42"));
+
+        var expectedSignal = new AgentSignal(AgentSignalKind.JudgeRejected, []);
+
+        // when
+        IDecisionStream decisionStream =
+            this.decisionCoordinationService.ThinkStreamAsync(inputContext);
+
+        List<AgentStreamEvent> actualEvents = await DrainAsync(decisionStream);
+
+        // then
+        AgentStreamEvent rejection = actualEvents.Single(streamEvent =>
+            streamEvent.Content == "judge rejected the draft; revising");
+
+        rejection.Type.Should().Be(AgentStreamEventType.Status);
+        rejection.Signal.Should().BeEquivalentTo(expectedSignal);
+        decisionStream.Result.Status.Should().Be(AgentStatus.Revising);
     }
 }
