@@ -41,4 +41,36 @@ public partial class DecisionCoordinationServiceTests
         refusal.Type.Should().Be(AgentStreamEventType.Status);
         refusal.Signal.Should().BeEquivalentTo(expectedSignal);
     }
+
+    [Fact]
+    public async Task ShouldSignalGateAcceptedWhenTheGateLetsTheRequestInOnThinkStreamAsync()
+    {
+        // given
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+        SetupJudgeApproves();
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateStreamAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                    .Returns(ToAsyncStream("FINAL: 42"));
+
+        var expectedSignal = new AgentSignal(AgentSignalKind.GateAccepted, []);
+
+        // when
+        IDecisionStream decisionStream =
+            this.decisionCoordinationService.ThinkStreamAsync(inputContext);
+
+        List<AgentStreamEvent> actualEvents = await DrainAsync(decisionStream);
+
+        // then
+        AgentStreamEvent acceptance = actualEvents.Single(streamEvent =>
+            streamEvent.Content == "gate accepted the request");
+
+        acceptance.Type.Should().Be(AgentStreamEventType.Status);
+        acceptance.Signal.Should().BeEquivalentTo(expectedSignal);
+
+        actualEvents.IndexOf(acceptance).Should().Be(0,
+            "the gate rules before the Brain drafts anything");
+    }
 }
