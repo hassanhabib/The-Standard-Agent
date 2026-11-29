@@ -6,6 +6,7 @@
 using FluentAssertions;
 using Moq;
 using Standard.Agents.Models.Clients.Agents;
+using Standard.Agents.Models.Brokers.Generators;
 using Standard.Agents.Models.Foundations.Judges;
 using Standard.Agents.Models.Loggings;
 using Standard.Agents.Models.Orchestrations.Agents;
@@ -172,6 +173,61 @@ public partial class DecisionCoordinationServiceTests
 
         rejection.Type.Should().Be(AgentStreamEventType.Status);
         rejection.Signal.Should().BeEquivalentTo(expectedSignal);
+        decisionStream.Result.Status.Should().Be(AgentStatus.Revising);
+    }
+
+    [Fact]
+    public async Task ShouldSignalJudgeAcceptedThenContractRejectedOnThinkStreamAsync()
+    {
+        // given
+        AgentContext inputContext = CreateRandomAgentContext() with
+        {
+            Inference = new ResolvedInference
+            {
+                ResponseSchemaJson =
+                    """{"type":"object","required":["answer"]}"""
+            }
+        };
+
+        SetupGateAllows();
+        SetupJudgeApproves();
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateStreamAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                    .Returns(ToAsyncStream("FINAL: not json"));
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateStreamAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<ResolvedInference>(),
+                It.IsAny<CancellationToken>()))
+                    .Returns(ToAsyncStream("FINAL: not json"));
+
+        AgentSignal[] expectedSignals =
+        [
+            new AgentSignal(AgentSignalKind.GateAccepted, []),
+            new AgentSignal(AgentSignalKind.JudgeAccepted, []),
+            new AgentSignal(AgentSignalKind.ContractRejected, [])
+        ];
+
+        // when
+        IDecisionStream decisionStream =
+            this.decisionCoordinationService.ThinkStreamAsync(inputContext);
+
+        List<AgentStreamEvent> actualEvents = await DrainAsync(decisionStream);
+
+        // then
+        actualEvents
+            .Where(streamEvent => streamEvent.Signal is not null)
+            .Select(streamEvent => streamEvent.Signal)
+            .Should().BeEquivalentTo(expectedSignals, options => options.WithStrictOrdering());
+
+        actualEvents.Single(streamEvent =>
+            streamEvent.Signal?.Kind == AgentSignalKind.ContractRejected)
+                .Content.Should().Be("contract rejected the draft; revising");
+
         decisionStream.Result.Status.Should().Be(AgentStatus.Revising);
     }
 }
