@@ -103,12 +103,16 @@ public partial class DirectionCoordinationService
                 return await ReplayedObservedAsync(context, effect, claim.Outcome ?? string.Empty);
 
             case EffectClaimVerdict.InProgress:
+                await SignalDeniedAsync(context, PerimeterDenial);
+
                 return Denied(
                     context,
                     $"'{effect.ToolName}' is already in progress in another run; it was not "
                         + "performed again. Wait for that run, or answer with what you know.");
 
             case EffectClaimVerdict.Unreconciled:
+                await SignalDeniedAsync(context, PerimeterDenial);
+
                 return Unreconciled(context, effect, claim.Record!);
         }
 
@@ -223,6 +227,8 @@ public partial class DirectionCoordinationService
 
             await this.loggingBroker.LogProcessAsync(
                 "Direction", $"Approval → DENIED '{effect.ToolName}'; the claim was released");
+
+            await SignalDeniedAsync(context, PerimeterDenial);
 
             return Denied(context, denial);
         }

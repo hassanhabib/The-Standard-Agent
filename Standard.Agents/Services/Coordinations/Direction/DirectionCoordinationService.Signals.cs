@@ -21,6 +21,10 @@ public partial class DirectionCoordinationService
     // The turn did not offer it, and the offering binds (SPEC.md §4.15, enforced).
     private const string SelectionDenial = "selection";
 
+    // The perimeter held it back: its authority refused it, another run holds it, or an earlier
+    // attempt must be reconciled first (SPEC.md §4.9).
+    private const string PerimeterDenial = "perimeter";
+
     private static ValueTask SignalDeniedAsync(AgentContext context, string reason) =>
         SignalAsync(
             $"tool denied: {context.DirectionType} ({reason})",
