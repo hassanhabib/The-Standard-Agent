@@ -512,6 +512,10 @@ public partial class RunManagementService : IRunManagementService
 
         IReadOnlyList<string> describedToolNames = DescribedToolNames(remoteTools);
 
+        // What every turn of this run offers the Brain, said before each Decision (SPEC.md
+        // §4.14.2): every described tool, or the selected subset when a selector ran below.
+        IReadOnlyList<string> offeredToolNames = describedToolNames;
+
         if (AgentRun.Current is AgentRun discoveringRun)
         {
             discoveringRun.RemoteTools = remoteTools;
@@ -528,6 +532,7 @@ public partial class RunManagementService : IRunManagementService
                 .Where(name => chosen.Contains(name, StringComparer.OrdinalIgnoreCase))];
 
             selectingRun.OfferedTools = offered;
+            offeredToolNames = offered;
 
             await this.loggingBroker.LogProcessAsync(
                 "Run",
@@ -602,6 +607,15 @@ public partial class RunManagementService : IRunManagementService
 
             await this.loggingBroker.LogStepAsync(AgentStep.Data);
             context = await RecallOrUnwindAsync(context);
+
+            AgentSignal? toolsOffered = ToolsOffered(offeredToolNames);
+
+            if (toolsOffered is not null)
+            {
+                await events.WriteAsync(
+                    Signalled(ToolsOfferedDescription(offeredToolNames), toolsOffered),
+                    abandoned);
+            }
 
             await this.loggingBroker.LogStepAsync(AgentStep.Decision);
 

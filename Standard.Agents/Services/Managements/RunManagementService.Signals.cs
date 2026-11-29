@@ -40,4 +40,16 @@ public partial class RunManagementService
             TimeBudgetMessage => new(AgentSignalKind.BudgetExceeded, ["time"]),
             _ => null
         };
+
+    // An agent that describes no tool and selects none has nothing to offer, and saying so every
+    // turn would be noise. Under selection an empty offering is a decision, and it is said.
+    private AgentSignal? ToolsOffered(IReadOnlyList<string> offeredToolNames) =>
+        offeredToolNames.Count > 0 || this.toolSelector is not null
+            ? new AgentSignal(AgentSignalKind.ToolsOffered, offeredToolNames)
+            : null;
+
+    private static string ToolsOfferedDescription(IReadOnlyList<string> offeredToolNames) =>
+        offeredToolNames.Count > 0
+            ? $"tools offered: {string.Join(", ", offeredToolNames)}"
+            : "tools offered: none";
 }
