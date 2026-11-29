@@ -1,6 +1,6 @@
 # Season 2 — Giving It Substance
 
-7 episodes · 9–14 min each · lands the **Core** profile
+7 episodes · 12–15 min, Knowledge 21 min · lands the **Core** profile
 
 Season 1 built a chatbot. This season builds an *agent*: something with an identity, the ability to
 act, a memory that outlives the process, and grounding in your data. Every episode adds exactly one

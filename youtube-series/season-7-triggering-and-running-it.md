@@ -1,6 +1,6 @@
 # Part 7 — Triggering It, and Running It
 
-13 episodes · 10–16 min each · no new profile — this is how the agent **starts**, and how you operate it
+13 episodes · 11–16 min each · no new profile — this is how the agent **starts**, and how you operate it
 
 Every episode until now assumed something called `ProcessPromptAsync`. This part is about what that
 something is, and about the fact that nobody ships a console app.
@@ -317,15 +317,20 @@ prose isn't.
   *kind* of change happened and why.
 - **Standard Versioning**: `v1.2.3.4` = **model · service/routine · fix/config · build**. Deliberately
   **not** semver — the segments say what kind of change happened, so a model change can never hide in
-  the service segment. Walk 1.0 → 1.4 and say what each bump meant. Then show the three most recent
-  majors: **2.0** added `AgentTurn.Exchanges`, **3.0** added `AgentOutcome.Failure` and
-  `ToolExchange.Replayed`, **4.0** added the `Usage` stream event. For code composed through
-  `StandardAgent` each was additive — it compiled unchanged — and each still advanced segment 1,
-  because a new member of a shipped model *is* a model change. Read the "Upgrading" section of the
-  3.0 and 4.0 notes on camera too: each names the behaviour that changed on purpose (a look after a
-  write now runs again; a `switch` with a careless default now sees a sixth kind). A major number
-  that moves on every model change is information; one that only moves on breakage is a promise
-  nobody can check.
+  the service segment. Walk 1.0 → 1.4 and say what each bump meant. Then show the majors since:
+  **2.0** added `AgentTurn.Exchanges`, **3.0** added `AgentOutcome.Failure` and
+  `ToolExchange.Replayed`, **4.0** added the `Usage` stream event, **5.0** added `failure` to the
+  Host's V1 run response, and **6.0** added `KnowledgeResult`, `AgentContext.GroundingSources` and
+  `PromptRequest.CiteKnowledge`. For code composed through `StandardAgent` each was additive — it
+  compiled unchanged — and each still advanced segment 1, because a new member of a shipped model
+  *is* a model change. 5.0 makes the point sharpest: no SPEC change, no change to the core's
+  models, and still a major, because the Host's wire model is a shipped model too. Put **5.1** beside
+  it: a whole new transport (`McpProcess`, Streamable HTTP) and only segment 2 moved, because no
+  shipped model changed shape. Read the "Upgrading" section of the 3.0, 4.0 and 6.0 notes
+  (`docs/releases/`) on camera too: each names the behaviour that changed on purpose (a look after
+  a write now runs again; a `switch` with a careless default now sees a sixth kind; a direct caller
+  of `RetrieveGroundingAsync` now reads `.Text`). A major number that moves on every model change
+  is information; one that only moves on breakage is a promise nobody can check.
 - **The surface is guarded by the build.** `PublicAPI.Shipped.txt` declares every public symbol, so
   a segment change is a visible diff rather than a discipline. Show the diff a model change
   produces.

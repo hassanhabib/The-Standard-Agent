@@ -1,6 +1,6 @@
 # The Standard for Agents — the video series
 
-**69 episodes across nine parts — ~15h 45m of content.** At a ~10 minute target that cuts to
+**69 episodes across nine parts — ~15h 55m of content.** At a ~10 minute target that cuts to
 **~110 videos.** From deciding whether to build one at all, to a five-agent system moving real
 money for a regulated enterprise.
 
@@ -21,8 +21,9 @@ introduces it.** Demonstrated and run, not named and tabled.
 This is the framework's central claim: twenty capabilities, three verbs each, and a build that
 fails if one is missing. A series that shows only the Local mode has taught the easy third and
 withheld the reason anyone would choose this over an afternoon of glue code. (The loop
-capabilities — narration, the streamed outcome, selection and its enforcement — are deliberately
-not triads; the matrix says why, and 7.9–7.10 own them.)
+capabilities — narration, the streamed outcome, selection and its enforcement, live spend, the
+going-in-circles bound and citation — are deliberately not triads; the matrix says why, and names
+the episode that owns each.)
 
 See **[`capability-matrix.md`](capability-matrix.md)** — the canonical list with exact signatures,
 which episode owns each, and the two documented gaps.
@@ -44,9 +45,9 @@ that are already there.
 |---|---|---|---|---|---|
 | **0 · From an Idea** | 5 | 6 | 58m | — | You know whether to build one, and exactly what. |
 | **1 · Your First Agent** | 7 | 7 | 59m | — | It talks. Remote or local, one line apart. |
-| **2 · Giving It Substance** | 7 | 11 | 97m | Core | It knows who it is and what it has read. |
+| **2 · Giving It Substance** | 7 | 11 | 102m | Core | It knows who it is and what it has read. |
 | **3 · Giving It a Conscience** | 6 | 9 | 79m | Reliable | It can refuse, and explain itself. |
-| **4 · The Enterprise Perimeter** | 8 | 14 | 122m | Enterprise | It can be trusted with someone else's money. |
+| **4 · The Enterprise Perimeter** | 8 | 14 | 125m | Enterprise | It can be trusted with someone else's money. |
 | **5 · Mission Critical** | 7 | 14 | 115m | Critical | It survives the process it started in. |
 | **6 · Multi-Agent Systems** | 7 | 15 | 117m | Critical | Five agents, one customer, real money. |
 | **7 · Triggering It, and Running It** | 13 | 20 | 182m | — | It starts the right way, serves every caller from one document, speaks while it works, and you are on call for it. |

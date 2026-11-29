@@ -53,7 +53,7 @@ impossibilities rather than debt: *Local* means "in the box, no dependency", and
 in-process needs an inference runtime. Say that out loud in 1.7 — a framework that names its two
 gaps and explains them is making a different kind of promise than one that leaves you to find them.
 
-**Beyond the triads — the loop capabilities (1.13–1.16, 3.0, 4.0), deliberately not rows:**
+**Beyond the triads — the loop capabilities (1.13–1.16, 3.0, 4.0, 6.0), deliberately not rows:**
 
 | Capability | Surface | Episode |
 |---|---|---|

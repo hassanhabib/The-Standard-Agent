@@ -1,6 +1,6 @@
 # Season 0 — From an Idea
 
-5 episodes · 9–13 min each · no code until 0.5, and that is deliberate
+5 episodes · 10–13 min each · no code until 0.5, and that is deliberate
 
 The series was missing its beginning. Everything from Season 1 on answers *how*; nothing answered
 **should you, and what exactly**. That gap is where most agent projects actually die — not in the
