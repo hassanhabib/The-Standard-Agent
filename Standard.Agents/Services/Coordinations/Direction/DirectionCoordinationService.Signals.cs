@@ -18,6 +18,9 @@ public partial class DirectionCoordinationService
     // (the policy broker, or a permission mode that refuses what nothing permitted).
     private const string PolicyDenial = "policy";
 
+    // The turn did not offer it, and the offering binds (SPEC.md §4.15, enforced).
+    private const string SelectionDenial = "selection";
+
     private static ValueTask SignalDeniedAsync(AgentContext context, string reason) =>
         SignalAsync(
             $"tool denied: {context.DirectionType} ({reason})",

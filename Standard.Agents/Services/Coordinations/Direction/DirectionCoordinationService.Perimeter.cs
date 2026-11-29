@@ -39,6 +39,8 @@ public partial class DirectionCoordinationService
                 "Direction",
                 $"Selection → DENIED '{context.DirectionType}': not offered to this run");
 
+            await SignalDeniedAsync(context, SelectionDenial);
+
             return Denied(context, withheld);
         }
 
