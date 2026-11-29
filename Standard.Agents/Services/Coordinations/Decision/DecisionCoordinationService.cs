@@ -292,6 +292,10 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
 
         context = await RoutedByGateAsync(context, verdict);
 
+        // A request the gate let in was never voiced, so a consumer could show a refusal and
+        // never an acceptance (SPEC.md §4.14.2). A route is an acceptance with a label.
+        yield return Signalled("gate accepted the request", AgentSignalKind.GateAccepted);
+
         (AgentContext resolvedContext, bool isTerminal) =
             await ResolveSkillConflictAsync(context);
 
