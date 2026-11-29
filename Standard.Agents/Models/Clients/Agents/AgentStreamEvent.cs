@@ -18,4 +18,11 @@ public sealed record AgentStreamEvent(
     /// which.
     /// </summary>
     public AgentUsage? Usage { get; init; }
+
+    /// <summary>
+    /// What the loop decided, on a <see cref="AgentStreamEventType.Status"/> event that voices a
+    /// decision (SPEC.md §4.14.2), and nothing on every other event. The text stays the prose it
+    /// was; the signal is the same moment as data, so a consumer never parses a sentence.
+    /// </summary>
+    public AgentSignal? Signal { get; init; }
 }
