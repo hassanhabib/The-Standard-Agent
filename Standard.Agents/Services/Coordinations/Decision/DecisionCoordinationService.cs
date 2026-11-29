@@ -285,8 +285,7 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
         {
             setResult(refused);
 
-            yield return new AgentStreamEvent(
-                AgentStreamEventType.Status, "gate refused the request");
+            yield return Signalled("gate refused the request", AgentSignalKind.GateRefused);
 
             yield break;
         }
@@ -394,6 +393,14 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
             ? decided with { Status = AgentStatus.Working }
             : decided);
     }
+
+    // A status that voices a guardian's ruling, carrying the ruling as data beside the prose
+    // (SPEC.md §4.14.2). The guardians' rulings name their own subject, so it carries none.
+    private static AgentStreamEvent Signalled(string description, AgentSignalKind kind) =>
+        new(AgentStreamEventType.Status, description)
+        {
+            Signal = new AgentSignal(kind, [])
+        };
 
     // The Gate's refusal, handled once for both doors: the verdict never becomes the answer —
     // it is recorded as RawReply and the reply is the fixed refusal message. Null when the Gate
