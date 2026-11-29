@@ -178,4 +178,34 @@ public class SignalTests
         events.Should().NotContain(streamEvent => streamEvent.Content.Contains(secretMemory),
             because: "a signal names the kind of source, never what it said");
     }
+
+    [Fact]
+    public async Task ShouldSignalToolDeniedByPolicyAsync()
+    {
+        // given
+        var transfer = new ScriptedTool("wire_transfer", "transfer complete");
+
+        StandardAgent agent = AgentThatReplies("ACTION: wire_transfer: 10000", "FINAL: not allowed")
+            .Tool(new ScriptedTool("calculator", "2"))
+            .Tool(transfer)
+            .AllowTools("calculator");
+
+        var expectedSignal = new AgentSignal(
+            AgentSignalKind.ToolDenied, ["wire_transfer"], Reason: "policy");
+
+        // when
+        List<AgentStreamEvent> events = await DrainAsync(agent, "pay the invoice");
+
+        // then
+        AgentStreamEvent denied = events.Single(streamEvent =>
+            streamEvent.Signal?.Kind == AgentSignalKind.ToolDenied);
+
+        denied.Type.Should().Be(AgentStreamEventType.Status);
+        denied.Content.Should().Be("tool denied: wire_transfer (policy)");
+        denied.Signal.Should().BeEquivalentTo(expectedSignal);
+        transfer.ExecutionCount.Should().Be(0);
+
+        events.Should().NotContain(streamEvent =>
+            streamEvent.Signal != null && streamEvent.Signal.Kind == AgentSignalKind.ToolStarted);
+    }
 }
