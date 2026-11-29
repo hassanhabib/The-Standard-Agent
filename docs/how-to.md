@@ -1296,6 +1296,29 @@ for four minutes and a paid one spending forty thousand tokens no longer look al
 kind as answer text will print the count into the answer. Handle `Usage` or ignore it; a consumer
 that filters for `Response` is unaffected.
 
+**Watching the decisions live.** A status event's text is written for a person. A dashboard, a test
+harness or a studio drawing the run needs the same moments as data, so a `Status` event that voices
+a decision carries an `AgentSignal` beside its prose (SPEC.md §4.14.2):
+
+```csharp
+case AgentStreamEventType.Status when streamEvent.Signal is AgentSignal signal:
+    // signal.Kind     — Recalled, GateAccepted, GateRefused, Redacted, JudgeAccepted,
+    //                   JudgeRejected, ContractRejected, ToolsOffered, ToolDenied,
+    //                   ApprovalRequired, ToolStarted, ToolCompleted, BudgetExceeded
+    // signal.Subjects — what it concerns: "memory", ["calculator", "remember"], "EMAIL", "tokens"
+    // signal.CallId   — the model's call id on the tool kinds and approval; null on the text protocol
+    // signal.Reason   — on ToolDenied: "policy", "selection" or "perimeter"
+    break;
+```
+
+Each kind is said once per decision, at the moment the loop makes it: a request screened once is
+accepted once, a draft revised twice is rejected twice, and a run-once replay never says
+`ToolStarted`. `Recalled` names the kind of source and `Redacted` the label, never what was
+recalled or the value withheld. The moments that had no prose before, a request accepted, a draft
+approved, a source recalled, an act starting, arrive as new short status lines (`gate accepted the
+request`, `tool started: calculator`). A signal is never part of the answer, never enters the
+observations or the session, and changes nothing the loop does.
+
 **Cancellation.** Pass a token to `ProcessPromptAsync` and the run stops at the next turn boundary.
 A cancelled run is never reported as an answer and never written to the conversation.
 
