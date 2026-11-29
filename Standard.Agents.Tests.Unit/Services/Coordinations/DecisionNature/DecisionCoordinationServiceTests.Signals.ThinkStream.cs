@@ -6,6 +6,7 @@
 using FluentAssertions;
 using Moq;
 using Standard.Agents.Models.Clients.Agents;
+using Standard.Agents.Models.Loggings;
 using Standard.Agents.Models.Orchestrations.Agents;
 using Standard.Agents.Services.Coordinations.Decision;
 using Xunit;
@@ -72,5 +73,39 @@ public partial class DecisionCoordinationServiceTests
 
         actualEvents.IndexOf(acceptance).Should().Be(0,
             "the gate rules before the Brain drafts anything");
+    }
+
+    [Fact]
+    public async Task ShouldNotSignalGateAcceptedForAVerdictTheRunAlreadyHeldOnThinkStreamAsync()
+    {
+        // given
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+        SetupJudgeApproves();
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateStreamAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                    .Returns(ToAsyncStream("FINAL: 42"));
+
+        // A later turn of the same run: the prompt was screened once already, and a request
+        // screened once is accepted once (SPEC.md §4.10, §4.14.2).
+        using IDisposable run = AgentRun.Begin();
+        AgentRun.Current!.RememberVerdict(inputContext.Prompt, "allow");
+
+        // when
+        IDecisionStream decisionStream =
+            this.decisionCoordinationService.ThinkStreamAsync(inputContext);
+
+        List<AgentStreamEvent> actualEvents = await DrainAsync(decisionStream);
+
+        // then
+        actualEvents.Should().NotContain(streamEvent =>
+            streamEvent.Signal != null
+                && streamEvent.Signal.Kind == AgentSignalKind.GateAccepted);
+
+        this.gateServiceMock.Verify(service =>
+            service.ScreenAsync(It.IsAny<string>()),
+                Times.Never);
     }
 }
