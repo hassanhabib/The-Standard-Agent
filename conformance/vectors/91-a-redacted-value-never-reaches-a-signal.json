@@ -1,0 +1,24 @@
+{
+  "name": "a-redacted-value-never-reaches-a-signal",
+  "description": "SPEC.md 4.14.2, 4.6: Redacted names the labels that were tokenized and never a value. A value redaction withheld from the Brain must not reach the stream as observability instead: not in a signal's subjects, and not in the text of the status that carries it.",
+  "generatorReplies": [
+    "FINAL: I have emailed {{EMAIL_0}} the report"
+  ],
+  "tools": {},
+  "prompt": "email the report to ada@example.com",
+  "redact": true,
+  "streamed": true,
+  "request": {},
+  "expect": {
+    "resultContains": "ada@example.com",
+    "signals": [
+      {
+        "kind": "Redacted",
+        "subjects": [
+          "EMAIL"
+        ]
+      }
+    ],
+    "signalsNeverCarry": "ada@example.com"
+  }
+}

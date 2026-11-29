@@ -1,0 +1,28 @@
+{
+  "name": "a-budget-stop-signals-budget-exceeded",
+  "description": "SPEC.md 4.14.2, 4.10: a run stopped at its budget says which bound stopped it, as BudgetExceeded with the subject tokens, on the status that reports the stop. A stop is not an answer, so the stream carries no Response, and the outcome its completion carries names the code.",
+  "generatorReplies": [
+    "ACTION: nonexistent_tool: keep going"
+  ],
+  "tools": {},
+  "prompt": "loop forever and spend everything",
+  "maxTurns": 50,
+  "budgetMaxTokens": 40,
+  "streamedOutcome": true,
+  "request": {},
+  "expect": {
+    "result": "",
+    "failureCode": "budget_exhausted",
+    "signals": [
+      {
+        "kind": "BudgetExceeded",
+        "subjects": [
+          "tokens"
+        ]
+      }
+    ],
+    "signalCounts": {
+      "BudgetExceeded": 1
+    }
+  }
+}

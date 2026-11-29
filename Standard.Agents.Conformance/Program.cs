@@ -134,6 +134,9 @@ foreach (string vectorFile in
     bool usageConformant =
         UsageConformant(vector, run, out string? usageFailure);
 
+    bool signalConformant =
+        SignalConformant(vector, run, actualResult, out string? signalFailure);
+
     // The handoff's content, certified at the specialist: grounding is only real if the text
     // actually arrived (SPEC.md §4.8 v1.6).
     bool agentInputConformant = vector.Expect.AgentInput is null
@@ -151,7 +154,8 @@ foreach (string vectorFile in
         && requestConformant
         && agentInputConformant
         && narrationConformant
-        && usageConformant)
+        && usageConformant
+        && signalConformant)
     {
         passed++;
         passedVectors.Add(vector.Name);
@@ -250,6 +254,11 @@ foreach (string vectorFile in
         if (usageConformant is false)
         {
             Console.WriteLine($"        usage: {usageFailure}");
+        }
+
+        if (signalConformant is false)
+        {
+            Console.WriteLine($"        signals: {signalFailure}");
         }
     }
 }
@@ -1560,6 +1569,143 @@ static bool UsageConformant(Vector vector, VectorRun run, out string? failure)
 
     return true;
 }
+
+// Signals, certified from the streamed events themselves (SPEC.md §4.14.2): the decisions the
+// run said, in the order it made them, how many of each, and what none of them may carry. Every
+// signal rides a Status event, and none is part of the answer.
+static bool SignalConformant(Vector vector, VectorRun run, string result, out string? failure)
+{
+    failure = null;
+
+    Expectation expect = vector.Expect;
+
+    if (expect.Signals is null
+        && expect.SignalsExclude is null
+        && expect.SignalCounts is null
+        && expect.SignalsNeverCarry is null)
+    {
+        return true;
+    }
+
+    if (vector.Streamed is false && vector.StreamedOutcome is false)
+    {
+        failure = "signal expectations require \"streamed\" or \"streamedOutcome\": true; "
+            + "the batched door produces and discards its events";
+
+        return false;
+    }
+
+    List<AgentStreamEvent> signalled =
+        [.. run.StreamedEvents.Where(streamEvent => streamEvent.Signal is not null)];
+
+    string ShowSignals() =>
+        $"[{string.Join(" | ", signalled.Select(streamEvent => ShowSignal(streamEvent.Signal!)))}]";
+
+    AgentStreamEvent? misplaced = signalled.FirstOrDefault(streamEvent =>
+        streamEvent.Type is not AgentStreamEventType.Status);
+
+    if (misplaced is not null)
+    {
+        failure = $"a {misplaced.Signal!.Kind} signal rode a {misplaced.Type} event; a signal "
+            + "rides a Status event, beside the prose";
+
+        return false;
+    }
+
+    AgentStreamEvent? answered = signalled.FirstOrDefault(streamEvent =>
+        string.IsNullOrEmpty(streamEvent.Content) is false
+            && result.Contains(streamEvent.Content, StringComparison.Ordinal));
+
+    if (answered is not null)
+    {
+        failure = $"the {answered.Signal!.Kind} status {Show(answered.Content)} became part of "
+            + $"the result {Show(result)}; a signal is never part of the answer";
+
+        return false;
+    }
+
+    int cursor = 0;
+
+    foreach (SignalExpectation expected in expect.Signals ?? [])
+    {
+        int found = signalled.FindIndex(cursor, streamEvent =>
+            SignalMatches(streamEvent.Signal!, expected));
+
+        if (found < 0)
+        {
+            failure = $"no signal matched {ShowExpected(expected)} in order; the run signalled "
+                + ShowSignals();
+
+            return false;
+        }
+
+        cursor = found + 1;
+    }
+
+    foreach (string excluded in expect.SignalsExclude ?? [])
+    {
+        if (signalled.Any(streamEvent =>
+            string.Equals(streamEvent.Signal!.Kind.ToString(), excluded, StringComparison.Ordinal)))
+        {
+            failure = $"the run signalled {excluded}, which this vector excludes; it signalled "
+                + ShowSignals();
+
+            return false;
+        }
+    }
+
+    foreach (KeyValuePair<string, int> expectedCount in expect.SignalCounts ?? [])
+    {
+        int actualCount = signalled.Count(streamEvent =>
+            string.Equals(
+                streamEvent.Signal!.Kind.ToString(), expectedCount.Key, StringComparison.Ordinal));
+
+        if (actualCount != expectedCount.Value)
+        {
+            failure = $"the run signalled {expectedCount.Key} {actualCount} time(s), expected "
+                + $"{expectedCount.Value}; it signalled {ShowSignals()}";
+
+            return false;
+        }
+    }
+
+    if (expect.SignalsNeverCarry is string secret)
+    {
+        AgentStreamEvent? leaked = signalled.FirstOrDefault(streamEvent =>
+            streamEvent.Content.Contains(secret, StringComparison.Ordinal)
+                || streamEvent.Signal!.Subjects.Any(subject =>
+                    subject.Contains(secret, StringComparison.Ordinal))
+                || (streamEvent.Signal.Reason?.Contains(secret, StringComparison.Ordinal) ?? false)
+                || (streamEvent.Signal.CallId?.Contains(secret, StringComparison.Ordinal) ?? false));
+
+        if (leaked is not null)
+        {
+            failure = $"{Show(secret)} reached the stream on a {leaked.Signal!.Kind} signal: "
+                + $"{Show(leaked.Content)} {ShowSignal(leaked.Signal)}";
+
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static bool SignalMatches(AgentSignal signal, SignalExpectation expected) =>
+    string.Equals(signal.Kind.ToString(), expected.Kind, StringComparison.Ordinal)
+        && (expected.Subjects is null || signal.Subjects.SequenceEqual(expected.Subjects))
+        && (expected.Reason is null || string.Equals(signal.Reason, expected.Reason, StringComparison.Ordinal))
+        && (expected.HasCallId is null || (signal.CallId is not null) == expected.HasCallId);
+
+static string ShowSignal(AgentSignal signal) =>
+    $"{signal.Kind}[{string.Join(", ", signal.Subjects)}]"
+        + (signal.Reason is null ? string.Empty : $" ({signal.Reason})")
+        + (signal.CallId is null ? string.Empty : $" #{signal.CallId}");
+
+static string ShowExpected(SignalExpectation expected) =>
+    expected.Kind
+        + (expected.Subjects is null ? string.Empty : $"[{string.Join(", ", expected.Subjects)}]")
+        + (expected.Reason is null ? string.Empty : $" ({expected.Reason})")
+        + (expected.HasCallId is null ? string.Empty : $" hasCallId={expected.HasCallId}");
 
 static string? ReadProfileArgument(string[] args)
 {
