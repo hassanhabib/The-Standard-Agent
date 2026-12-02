@@ -99,4 +99,21 @@ public partial class StandardAgentFromJsonTests
 
         openSections.Should().Equal("contract");
     }
+
+    [Fact]
+    public void ShouldDescribeRuleJudgePatternsAsWhatEveryAnswerMustContain()
+    {
+        // given — the rule judge passes a draft only when it carries every pattern
+        // (docs/how-to.md), so a schema that calls them patterns to reject teaches an editor
+        // to write a judge that refuses every answer
+        JsonObject ruleJudge = Schema()["properties"]!["ruleJudge"]!.AsObject();
+
+        // when
+        string description = ruleJudge["description"]!.GetValue<string>();
+        string example = ruleJudge["examples"]![0]![0]!.GetValue<string>();
+
+        // then
+        description.Should().Be("Patterns every answer must contain; a draft missing one is sent back without a model.");
+        example.Should().Be("Sources:");
+    }
 }
