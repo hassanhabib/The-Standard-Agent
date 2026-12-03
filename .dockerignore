@@ -1,0 +1,22 @@
+# What the agent host image never needs: build output, local secrets, everything but the two
+# projects it is built from.
+**/bin/
+**/obj/
+**/agent.json
+**/agent.*.local.json
+**/appsettings.*.local.json
+.git/
+.github/
+artifacts/
+assets/
+conformance/
+docs/
+evals/
+fleet/
+youtube-series/
+Standard.Agents.Conformance/
+Standard.Agents.Demo/
+Standard.Agents.Evals/
+Standard.Agents.Evals.Live/
+Standard.Agents.Tests.McpServer/
+Standard.Agents.Tests.Unit/

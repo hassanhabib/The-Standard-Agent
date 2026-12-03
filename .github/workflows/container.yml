@@ -1,0 +1,117 @@
+name: Standard.Agents Host Image
+
+# The agent host as an image on GitHub Container Registry, for linux/amd64 and linux/arm64:
+# ghcr.io/hassanhabib/standard-agents-host.
+#
+# - A pull request builds the image and pushes nothing, so a change that breaks the image is
+#   caught on the PR that makes it.
+# - main publishes `edge`: whatever main holds now.
+# - A release publishes the version (`6.0.0`, `6.0`, `6`) and `latest`. Like release.yml, it is
+#   keyed by an immutable tag and refuses to run unless the package version is the tag's. A
+#   release cut by cut-release.yml does not fire the `release` event (GITHUB_TOKEN cannot start
+#   a workflow), so dispatch this with the tag, as release.yml is dispatched.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The published tag to build and publish (e.g. v6.0.0)"
+        required: true
+
+env:
+  IMAGE: ghcr.io/hassanhabib/standard-agents-host
+  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+
+    steps:
+    - name: Pulling Code
+      uses: actions/checkout@v7
+      with:
+        ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+
+    # A release image carries the version its tag names, or it does not ship.
+    - name: Naming The Image
+      id: tags
+      run: |
+        version=$(sed -n 's/.*<Version>\([0-9]*\.[0-9]*\.[0-9]*\)\.[0-9]*<\/Version>.*/\1/p' Standard.Agents/Standard.Agents.csproj | head -1)
+
+        if [ -n "$RELEASE_TAG" ]; then
+          tag="${RELEASE_TAG#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "::error::The tag $RELEASE_TAG does not match the package version $version in Standard.Agents.csproj."
+            exit 1
+          fi
+          major="${version%%.*}"
+          minor="${version%.*}"
+          tags="$IMAGE:$version,$IMAGE:$minor,$IMAGE:$major,$IMAGE:latest"
+        else
+          version="$version-edge.${GITHUB_SHA::7}"
+          tags="$IMAGE:edge,$IMAGE:sha-${GITHUB_SHA::7}"
+        fi
+
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "tags=$tags" >> "$GITHUB_OUTPUT"
+        echo "push=${{ github.event_name != 'pull_request' }}" >> "$GITHUB_OUTPUT"
+
+    - name: Setting Up Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Signing In To The Registry
+      if: steps.tags.outputs.push == 'true'
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    # The SDK stage runs on the runner's own platform and publishes for each target's, so the
+    # arm64 image is cross-compiled rather than built under emulation.
+    - name: Building The Image
+      id: build
+      uses: docker/build-push-action@v6
+      with:
+        context: .
+        file: Standard.Agents.Host/Dockerfile
+        platforms: linux/amd64,linux/arm64
+        build-args: VERSION=${{ steps.tags.outputs.version }}
+        tags: ${{ steps.tags.outputs.tags }}
+        push: ${{ steps.tags.outputs.push == 'true' }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    # A standing host is the smallest proof the image works: it must answer its heartbeat with
+    # no document and no configuration at all.
+    - name: Proving The Image Stands
+      if: steps.tags.outputs.push != 'true'
+      run: |
+        docker buildx build --load -f Standard.Agents.Host/Dockerfile -t standard-agents-host:check \
+          --cache-from type=gha .
+        docker run -d --name host -p 8080:8080 standard-agents-host:check
+        for attempt in $(seq 1 30); do
+          if curl -fs http://localhost:8080/api/home; then exit 0; fi
+          sleep 1
+        done
+        docker logs host
+        exit 1
+
+    - name: Attesting Build Provenance
+      if: steps.tags.outputs.push == 'true'
+      uses: actions/attest-build-provenance@v4
+      with:
+        subject-name: ${{ env.IMAGE }}
+        subject-digest: ${{ steps.build.outputs.digest }}
+        push-to-registry: true

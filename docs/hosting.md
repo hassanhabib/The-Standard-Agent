@@ -221,6 +221,46 @@ repository ignores `agent.json` and `agent.*.local.json`, and commits
 `agent.json` beside the executable, set the key locally or point `Agent:Config` at a file your
 secret store writes, and the ignore rule keeps a careless `git add .` from shipping it.
 
+## In a container
+
+The host ships as an image, one agent per container, for `linux/amd64` and `linux/arm64`:
+
+```bash
+docker run -p 5101:8080 \
+  -e PEERLLM_API_KEY \
+  -v ./scout.json:/agent/agent.json:ro \
+  ghcr.io/hassanhabib/standard-agents-host:6.0.0
+```
+
+The image serves the document mounted at `/agent/agent.json` on port `8080`, and `/agent` is
+also where the document's relative paths resolve, so a `knowledge` or `skills` folder mounts
+beside it (`-v ./Knowledge:/agent/Knowledge:ro`) and an audit file is written there. It runs as
+an unprivileged user. With no document mounted, the classic `Agent__Url`, `Agent__ApiKey` and
+`Agent__Model` environment variables compose the agent instead, and with neither the host
+stands and says what to configure. Every other setting on this page is an environment variable
+the same way: `Host__ApiKey`, `Host__Cors__Origins__0`, `OTEL_EXPORTER_OTLP_ENDPOINT`.
+
+**The key stays in the environment.** Any string in the document may name an environment
+variable as `${NAME}`, and the host places the variable's value there before the document
+composes:
+
+```json
+{ "brain": { "apiUrl": "https://api.peerllm.com/v1/", "apiKey": "${PEERLLM_API_KEY}", "model": "LLooMA2.0" } }
+```
+
+The document can then be committed, shared and mounted read-only, and the secret never touches
+it. The value is placed as a JSON value, so a key with a quote or a slash in it cannot reshape
+the document. A variable the document names but the environment does not set refuses to
+compose with the variable named, never quietly as an empty key; `--validate` reads the same
+environment, so a pipeline catches it before deploying.
+
+Tags follow the package: `6.0.0`, `6.0` and `6` for a release, `latest` for the newest
+release, and `edge` for whatever `main` holds now. Build it yourself from the repository root
+with `docker build -f Standard.Agents.Host/Dockerfile .`.
+
+[fleet/](../fleet/README.md) brings up several agents on one machine with one compose file,
+for the Agent Studio's Live Fleet to watch.
+
 ## Locking the door
 
 An agent endpoint carries approval and budget semantics, so the front door is worth a thought.

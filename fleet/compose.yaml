@@ -1,0 +1,52 @@
+# ---------------------------------------------------------------
+# Copyright (c) Hassan Habib All rights reserved.
+# Licensed under the The Standard Software License (TSSL)
+# ---------------------------------------------------------------
+# A fleet: one image, one agent per container, each agent a document in agents/. The model key
+# comes from the shell that runs compose and reaches the containers' environment only; the
+# documents name it as ${PEERLLM_API_KEY} and never hold it.
+#
+#   export PEERLLM_API_KEY=...
+#   docker compose up -d
+#
+# Adding an agent is a document in agents/ and four lines below.
+
+x-agent: &agent
+  image: ghcr.io/hassanhabib/standard-agents-host:${STANDARD_AGENT_VERSION:-latest}
+  # Built from this repository when the image cannot be pulled, so the fleet stands on a
+  # machine with no registry access, or ahead of a release.
+  build:
+    context: ..
+    dockerfile: Standard.Agents.Host/Dockerfile
+  environment:
+    PEERLLM_API_KEY: ${PEERLLM_API_KEY:?Set PEERLLM_API_KEY in the shell that runs compose}
+    PEERLLM_MODEL: ${PEERLLM_MODEL:-LLooMA2.0}
+    # The Studio's web build reaches each host straight from the browser, so the hosts name
+    # its origin. The dev server and the desktop app need nothing.
+    Host__Cors__Origins__0: ${STUDIO_ORIGIN:-https://hassanhabib.github.io}
+    Host__ApiKey: ${FLEET_API_KEY:-}
+  restart: unless-stopped
+
+services:
+  scout:
+    <<: *agent
+    volumes: [ "./agents/scout.json:/agent/agent.json:ro", "./Knowledge:/agent/Knowledge:ro" ]
+    ports: [ "5101:8080" ]
+
+  ranger:
+    <<: *agent
+    volumes: [ "./agents/ranger.json:/agent/agent.json:ro", "./Knowledge:/agent/Knowledge:ro" ]
+    ports: [ "5102:8080" ]
+
+  warden:
+    <<: *agent
+    volumes: [ "./agents/warden.json:/agent/agent.json:ro" ]
+    ports: [ "5103:8080" ]
+
+  # Many copies of one agent, on ports 5201 up:
+  #   docker compose --profile squad up -d --scale squad=20
+  squad:
+    <<: *agent
+    profiles: [ squad ]
+    volumes: [ "./agents/ranger.json:/agent/agent.json:ro", "./Knowledge:/agent/Knowledge:ro" ]
+    ports: [ "5201-5299:8080" ]

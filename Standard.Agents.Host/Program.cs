@@ -13,6 +13,7 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Standard.Agents;
 using Standard.Agents.Brokers.Telemetries;
+using Standard.Agents.Host.Documents;
 using Standard.Agents.Host.Security;
 using Standard.Agents.Models.Clients.Agents.Exceptions;
 
@@ -38,7 +39,9 @@ if (args.Contains("--validate"))
 
     try
     {
-        StandardAgent.FromJson(File.ReadAllText(documentPath));
+        StandardAgent.FromJson(
+            DocumentEnvironment.Expand(File.ReadAllText(documentPath), Environment.GetEnvironmentVariable));
+
         Console.WriteLine($"{documentPath} composes.");
 
         return 0;
@@ -144,7 +147,12 @@ builder.Services.AddSingleton<IAgent>(provider =>
 
     if (string.IsNullOrWhiteSpace(configuredPath) is false || File.Exists(agentJsonPath))
     {
-        string agentJson = File.ReadAllText(agentJsonPath);
+        // A string value may name an environment variable as ${NAME}: one image serves every
+        // agent with its document mounted, and the key the document needs arrives in the
+        // container's environment, never in the file.
+        string agentJson = DocumentEnvironment.Expand(
+            File.ReadAllText(agentJsonPath), Environment.GetEnvironmentVariable);
+
         StandardAgent configured = StandardAgent.FromJson(agentJson);
 
         // One instance serves every caller, so a memory would be one memory for all of them:
