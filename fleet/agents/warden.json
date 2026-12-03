@@ -1,0 +1,16 @@
+{
+  "name": "warden",
+  "brain": {
+    "apiUrl": "https://api.peerllm.com/v1/",
+    "apiKey": "${PEERLLM_API_KEY}",
+    "model": "${PEERLLM_MODEL}"
+  },
+  "ruleGate": [
+    "password",
+    "secret"
+  ],
+  "redact": true,
+  "maxTurns": 3,
+  "telemetry": "warden",
+  "audit": "audit.jsonl"
+}

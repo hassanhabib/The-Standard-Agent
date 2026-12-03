@@ -1,0 +1,14 @@
+{
+  "name": "ranger",
+  "brain": {
+    "apiUrl": "https://api.peerllm.com/v1/",
+    "apiKey": "${PEERLLM_API_KEY}",
+    "model": "${PEERLLM_MODEL}"
+  },
+  "knowledge": "Knowledge",
+  "ruleGate": [
+    "password"
+  ],
+  "maxTurns": 3,
+  "telemetry": "ranger"
+}

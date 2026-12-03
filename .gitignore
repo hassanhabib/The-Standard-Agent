@@ -34,3 +34,6 @@ Knowledge/
 
 # The packed package, when packed locally for the consumer smoke test (scripts/package-smoke.sh).
 artifacts/
+
+# The fleet's example knowledge is content the fleet ships, not a runtime artifact.
+!fleet/Knowledge/
