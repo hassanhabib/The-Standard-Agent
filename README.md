@@ -423,7 +423,8 @@ conformance/profiles/             what each readiness level requires
 evals/golden/                     golden quality cases the build certifies against
 docs/how-to.md                    one capability per step, every snippet runnable
 docs/evals.md                     the quality metrics and how to golden-set your own agent
-docs/hosting.md                   the agent behind HTTP - runs, streams, heartbeat
+docs/hosting.md                   the agent behind HTTP - runs, streams, heartbeat, the image
+fleet/                            a fleet of hosted agents in containers, one compose file
 docs/support.md                   stability, deprecation, supply chain
 docs/generator-contracts.md       text protocol vs native tool calls
 ```
