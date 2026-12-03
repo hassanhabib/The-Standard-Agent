@@ -10,6 +10,8 @@ using Moq;
 using Standard.Agents.Host.Controllers;
 using Standard.Agents.Host.Models;
 using Standard.Agents.Models.Clients.Agents;
+using Standard.Agents.Models.Coordinations.Agents.Exceptions;
+using Standard.Agents.Models.Foundations.Brains.Exceptions;
 using Xunit;
 
 namespace Standard.Agents.Tests.Unit.Controllers;
@@ -136,5 +138,54 @@ public partial class AgentsControllerTests
                 + "data: \n"
                 + "data: event: Forged\n"
                 + "\n");
+    }
+
+    private static async IAsyncEnumerable<AgentStreamEvent> ThinkingThenFault()
+    {
+        await Task.CompletedTask;
+
+        yield return new AgentStreamEvent(AgentStreamEventType.Thinking, "considering");
+
+        throw new AgentCoordinationDependencyException(
+            message: "Agent coordination dependency error occurred, contact support.",
+            innerException: new BrainDependencyException(
+                message: "Brain dependency error occurred, contact support.",
+                innerException: new FailedBrainDependencyException(
+                    message: "The brain answered 502 Bad Gateway. It is running but failed this request: try again, or check the provider.",
+                    innerException: new HttpRequestException())));
+    }
+
+    // The convenience door ends a faulted stream the way the full one does (SPEC.md §4.14.3).
+    [Fact]
+    public async Task ShouldEndTheStreamWithAnErrorEventIfTheRunFaultsOnPostStreamAsync()
+    {
+        // given
+        using var responseBody = new MemoryStream();
+
+        var streamingController = new AgentsController(this.agentMock.Object)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    Response = { Body = responseBody }
+                }
+            }
+        };
+
+        this.agentMock.Setup(agent =>
+            agent.StreamPromptAsync("what is owed", It.IsAny<CancellationToken>()))
+                .Returns(ThinkingThenFault());
+
+        // when
+        await streamingController.PostStreamAsync(new AgentRunRequest(Prompt: "what is owed"));
+
+        // then
+        string streamed = System.Text.Encoding.UTF8.GetString(responseBody.ToArray());
+
+        streamed.Should().EndWith(
+            "event: Error\ndata: The brain answered 502 Bad Gateway. It is running but failed this request: try again, or check the provider.\n"
+                + "failure: {\"category\":\"Dependency\",\"code\":\"dependency_failed\","
+                + "\"message\":\"The brain answered 502 Bad Gateway. It is running but failed this request: try again, or check the provider.\"}\n\n");
     }
 }
