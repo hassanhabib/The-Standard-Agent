@@ -3,6 +3,7 @@
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 
+using System.Net;
 using FluentAssertions;
 using Moq;
 using Standard.Agents.Models.Foundations.Brains.Exceptions;
@@ -134,6 +135,55 @@ public partial class BrainServiceTests
         this.loggingBrokerMock.Verify(broker =>
             broker.LogErrorAsync(It.Is(SameExceptionAs(
                 expectedBrainServiceException))),
+                    Times.Once);
+
+        this.loggingBrokerMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ShouldThrowDependencyExceptionOnGenerateStreamIfTheBrainAnsweredWithAnErrorAndLogItAsync()
+    {
+        // given
+        // Something answered, and answered with an error: the provider failed the request
+        // mid-stream. The person's next step is the provider, not the address (SPEC.md §4.10).
+        string randomSystemPrompt = CreateRandomString();
+        string randomUserPrompt = CreateRandomString();
+
+        var httpRequestException =
+            new HttpRequestException(
+                message: "Response status code does not indicate success: 502 (Bad Gateway).",
+                inner: null,
+                statusCode: HttpStatusCode.BadGateway);
+
+        var failedBrainDependencyException =
+            new FailedBrainDependencyException(
+                message: "The brain answered 502 Bad Gateway. It is running but failed this request: try "
+                    + "again, or check the provider.",
+                innerException: httpRequestException);
+
+        var expectedBrainDependencyException =
+            new BrainDependencyException(
+                message: "Brain dependency error occurred, contact support.",
+                innerException: failedBrainDependencyException);
+
+        this.generatorBrokerMock.Setup(broker =>
+            broker.GenerateStreamAsync(
+                randomSystemPrompt, randomUserPrompt, It.IsAny<CancellationToken>()))
+                    .Returns(ThrowingStream(httpRequestException));
+
+        // when
+        BrainDependencyException actualBrainDependencyException =
+            await Assert.ThrowsAsync<BrainDependencyException>(() =>
+                DrainAsync(this.brainService.GenerateStreamAsync(
+                    randomSystemPrompt, randomUserPrompt)));
+
+        // then
+        actualBrainDependencyException.Should()
+            .BeEquivalentTo(expectedBrainDependencyException);
+
+        this.loggingBrokerMock.Verify(broker =>
+            broker.LogErrorAsync(It.Is(SameExceptionAs(
+                expectedBrainDependencyException))),
                     Times.Once);
 
         this.loggingBrokerMock.VerifyNoOtherCalls();
