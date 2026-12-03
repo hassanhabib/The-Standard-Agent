@@ -236,6 +236,20 @@ fixed-time on the bytes, so a mismatch cannot leak the key one character at a ti
 and aliveness tells an attacker nothing. No key configured means open, which is what a laptop
 wants and exactly what every release before this one did.
 
+## Pages from other origins
+
+A browser page served from another origin, such as a studio on GitHub Pages or a dashboard,
+reaches the host only when the host names that origin:
+
+```json
+{ "Host": { "Cors": { "Origins": [ "https://hassanhabib.github.io" ] } } }
+```
+
+A preflight from a named origin is answered before the key and identity gates, because a
+preflight carries neither; the real request then faces both gates like any other. Name no origin
+and no page from elsewhere is answered, as before. A page served over `https` can only reach a
+host served over `https`: browsers block an `https` page from calling a plain `http` address.
+
 ## Telemetry out
 
 The hosted agent composes `.Telemetry(Agent:Name)`, so every run and turn is a span and every

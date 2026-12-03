@@ -55,6 +55,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 
+// Pages from other origins - a studio on GitHub Pages, a dashboard - are answered only when the
+// host names them (Host:Cors:Origins). Name none and the policy admits no origin, so a host that
+// says nothing stays exactly as closed as it was.
+string[] allowedOrigins = builder.Configuration.GetSection("Host:Cors:Origins").Get<string[]>() ?? [];
+
+builder.Services.AddCors(options =>
+    options.AddDefaultPolicy(policy => policy
+        .WithOrigins(allowedOrigins)
+        .WithMethods("GET", "POST")
+        .WithHeaders("Content-Type", "X-Api-Key", "Authorization")));
+
 // The agent's HTTP traffic - brain, native brain, MCP servers - rides handlers the host owns,
 // pooled and DNS-refreshing through IHttpClientFactory rather than clients each broker built
 // for itself (principal review 2026-09-04, F-23). One named registration is the one place to
@@ -214,6 +225,10 @@ var app = builder.Build();
 // The front door, before the routes: no configured Host:ApiKey means open (a laptop), one
 // configuration line means every agent route wants X-Api-Key (a deployment). The heartbeat
 // stays open either way - a probe cannot present a key and learns nothing.
+// Before the gates: a preflight carries no key and no token, and must be answered for the real
+// request - which then faces both gates like any other - to be sent at all.
+app.UseCors();
+
 app.UseAuthentication();
 
 app.Use(async (context, next) =>
