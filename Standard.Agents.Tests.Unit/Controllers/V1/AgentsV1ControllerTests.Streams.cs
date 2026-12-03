@@ -10,6 +10,9 @@ using Moq;
 using Standard.Agents.Host.Controllers.V1;
 using Standard.Agents.Host.Models.V1;
 using Standard.Agents.Models.Clients.Agents;
+using Standard.Agents.Models.Coordinations.Agents.Exceptions;
+using Standard.Agents.Models.Foundations.Brains.Exceptions;
+using Standard.Agents.Models.Orchestrations.Agents.Exceptions;
 using Xunit;
 
 namespace Standard.Agents.Tests.Unit.Controllers.V1;
@@ -123,5 +126,125 @@ public partial class AgentsV1ControllerTests
                 Times.Never);
 
         this.agentMock.VerifyNoOtherCalls();
+    }
+
+    private static async IAsyncEnumerable<AgentStreamEvent> FaultAfter(
+        AgentStreamEvent streamEvent,
+        Exception fault)
+    {
+        await Task.CompletedTask;
+
+        yield return streamEvent;
+
+        throw fault;
+    }
+
+    // The brain answered 502 after the stream had begun: the localized sentence sits at the
+    // bottom of the categorized chain, under the coordination and foundation wrappers.
+    private static Exception CreateBrainAnsweredWithErrorFault() =>
+        new AgentCoordinationDependencyException(
+            message: "Agent coordination dependency error occurred, contact support.",
+            innerException: new BrainDependencyException(
+                message: "Brain dependency error occurred, contact support.",
+                innerException: new FailedBrainDependencyException(
+                    message: "The brain answered 502 Bad Gateway. It is running but failed this request: try again, or check the provider.",
+                    innerException: new HttpRequestException())));
+
+    // A stream that has begun has sent its success line, so a fault can only change how it
+    // ends (SPEC.md §4.14.3). It ends with one Error frame carrying the failure, never with the
+    // connection cut, so the consumer reads why rather than "the other side closed".
+    [Fact]
+    public async Task ShouldEndTheStreamWithAnErrorEventIfTheRunFaultsOnPostStreamAsync()
+    {
+        // given
+        using var responseBody = new MemoryStream();
+        AgentsV1Controller streamingController = CreateStreamingController(responseBody);
+
+        this.agentMock.Setup(agent =>
+            agent.StreamPromptAsync(It.IsAny<PromptRequest>(), It.IsAny<CancellationToken>()))
+                .Returns(FaultAfter(
+                    new AgentStreamEvent(AgentStreamEventType.Thinking, "considering"),
+                    CreateBrainAnsweredWithErrorFault()));
+
+        // when
+        await streamingController.PostStreamAsync(CreateFullRequest());
+
+        // then
+        string streamed = System.Text.Encoding.UTF8.GetString(responseBody.ToArray());
+
+        streamed.Should().Be(
+            "event: Thinking\ndata: considering\n\n"
+                + "event: Error\ndata: The brain answered 502 Bad Gateway. It is running but failed this request: try again, or check the provider.\n"
+                + "failure: {\"category\":\"Dependency\",\"code\":\"dependency_failed\","
+                + "\"message\":\"The brain answered 502 Bad Gateway. It is running but failed this request: try again, or check the provider.\"}\n\n");
+    }
+
+    [Fact]
+    public async Task ShouldEndTheStreamWithARunFailedEventIfTheRunFaultsInItsOwnServiceOnPostStreamAsync()
+    {
+        // given
+        using var responseBody = new MemoryStream();
+        AgentsV1Controller streamingController = CreateStreamingController(responseBody);
+
+        var serviceFault =
+            new AgentOrchestrationServiceException(
+                message: "Agent orchestration service error occurred, contact support.",
+                innerException: new FailedAgentOrchestrationServiceException(
+                    message: "Failed agent orchestration service error occurred, contact support.",
+                    innerException: new InvalidOperationException("a native detail")));
+
+        this.agentMock.Setup(agent =>
+            agent.StreamPromptAsync(It.IsAny<PromptRequest>(), It.IsAny<CancellationToken>()))
+                .Returns(FaultAfter(
+                    new AgentStreamEvent(AgentStreamEventType.Thinking, "considering"),
+                    serviceFault));
+
+        // when
+        await streamingController.PostStreamAsync(CreateFullRequest());
+
+        // then — the deepest sentence of the implementation's own, never the native text
+        string streamed = System.Text.Encoding.UTF8.GetString(responseBody.ToArray());
+
+        streamed.Should().EndWith(
+            "event: Error\ndata: Failed agent orchestration service error occurred, contact support.\n"
+                + "failure: {\"category\":\"Service\",\"code\":\"run_failed\","
+                + "\"message\":\"Failed agent orchestration service error occurred, contact support.\"}\n\n");
+
+        streamed.Should().NotContain("a native detail");
+    }
+
+    private static async IAsyncEnumerable<AgentStreamEvent> CallerLeavesAfterFirstEvent(
+        CancellationTokenSource callerConnection)
+    {
+        await Task.CompletedTask;
+
+        yield return new AgentStreamEvent(AgentStreamEventType.Thinking, "considering");
+
+        await callerConnection.CancelAsync();
+
+        throw new OperationCanceledException(callerConnection.Token);
+    }
+
+    // A caller who left is not written to: there is no one to read the error (SPEC.md §4.14.3).
+    [Fact]
+    public async Task ShouldNotWriteAnErrorEventIfTheCallerLeftOnPostStreamAsync()
+    {
+        // given
+        using var responseBody = new MemoryStream();
+        using var callerConnection = new CancellationTokenSource();
+        AgentsV1Controller streamingController = CreateStreamingController(responseBody);
+        streamingController.HttpContext.RequestAborted = callerConnection.Token;
+
+        this.agentMock.Setup(agent =>
+            agent.StreamPromptAsync(It.IsAny<PromptRequest>(), It.IsAny<CancellationToken>()))
+                .Returns(CallerLeavesAfterFirstEvent(callerConnection));
+
+        // when
+        await streamingController.PostStreamAsync(CreateFullRequest());
+
+        // then
+        string streamed = System.Text.Encoding.UTF8.GetString(responseBody.ToArray());
+
+        streamed.Should().Be("event: Thinking\ndata: considering\n\n");
     }
 }

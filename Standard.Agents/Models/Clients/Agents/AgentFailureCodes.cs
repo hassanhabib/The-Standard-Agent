@@ -23,4 +23,13 @@ public static class AgentFailureCodes
 
     /// <summary>The run kept asking for an act the ledger had already answered.</summary>
     public const string GoingInCircles = "going_in_circles";
+
+    /// <summary>
+    /// Something the run depends on (the brain, a tool server, a store) failed or could not be
+    /// reached (SPEC.md §4.14.3).
+    /// </summary>
+    public const string DependencyFailed = "dependency_failed";
+
+    /// <summary>The run faulted for any other reason (SPEC.md §4.14.3).</summary>
+    public const string RunFailed = "run_failed";
 }

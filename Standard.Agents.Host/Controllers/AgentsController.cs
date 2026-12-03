@@ -57,12 +57,29 @@ public class AgentsController : ControllerBase
 
         Response.ContentType = "text/event-stream";
 
-        await foreach (AgentStreamEvent streamEvent in
-            this.agent.StreamPromptAsync(request.Prompt, HttpContext.RequestAborted))
+        try
         {
-            string frame = ToServerSentEvent(streamEvent);
+            await foreach (AgentStreamEvent streamEvent in
+                this.agent.StreamPromptAsync(request.Prompt, HttpContext.RequestAborted))
+            {
+                string frame = ToServerSentEvent(streamEvent);
 
-            await Response.WriteAsync(frame, HttpContext.RequestAborted);
+                await Response.WriteAsync(frame, HttpContext.RequestAborted);
+                await Response.Body.FlushAsync(HttpContext.RequestAborted);
+            }
+        }
+        catch (Exception) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            // The caller left (SPEC.md §4.14.3): there is no one to read an error.
+        }
+        catch (Exception fault)
+        {
+            // The status line went with the first frame, so the fault can only end the stream:
+            // with an Error frame that says why, never with the connection cut.
+            await Response.WriteAsync(
+                ServerSentFailures.ToErrorFrame(fault),
+                HttpContext.RequestAborted);
+
             await Response.Body.FlushAsync(HttpContext.RequestAborted);
         }
     }
