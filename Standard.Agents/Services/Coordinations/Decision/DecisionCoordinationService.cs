@@ -32,6 +32,13 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
     private const string TransferPrefix = "TRANSFER:";
     private const string SayPrefix = "SAY:";
 
+    // The revision is the answer the user reads, so the model is told to write it for the user:
+    // left to itself, a model answering a review explains itself to the reviewer, and that
+    // explanation would reach the user as the opening of the answer.
+    private const string RevisionInstruction =
+        "Reply with the revised answer alone, written for the user, with no remarks about the "
+            + "review, the draft or these observations.";
+
     private const string RefuseVerdict = "refuse";
     private const string RouteVerdict = "route";
     private const string RefuseDirection = "Refuse";
@@ -237,9 +244,9 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
 
     private static string RevisionFeedback(Judgement judgement, string draft) =>
         string.IsNullOrWhiteSpace(judgement.Reason)
-            ? $"A previous draft was rejected on review: {draft}"
+            ? $"A previous draft was rejected on review. {RevisionInstruction} The draft was: {draft}"
             : $"A previous draft was rejected on review — {judgement.Reason}. "
-                + $"The draft was: {draft}";
+                + $"{RevisionInstruction} The draft was: {draft}";
 
     // The streamed door, mapped like the batched one: a fault surfaces in the same family
     // ThinkAsync's TryCatch produces, whichever door the prompt entered by.

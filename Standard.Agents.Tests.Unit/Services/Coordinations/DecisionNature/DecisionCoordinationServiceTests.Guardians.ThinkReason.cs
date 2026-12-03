@@ -43,4 +43,35 @@ public partial class DecisionCoordinationServiceTests
             .ContainSingle(observation =>
                 observation.Contains("it never states the year"));
     }
+
+    [Fact]
+    public async Task ShouldAskForTheRevisedAnswerAloneForTheUserOnThinkAsync()
+    {
+        // given
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateAsync(It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync("FINAL: a poor answer");
+
+        this.judgeServiceMock.Setup(service =>
+            service.EvaluateAsync(It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(new Judgement
+                {
+                    Score = 0.1,
+                    Reason = "it never states the year"
+                });
+
+        // when
+        AgentContext actualContext =
+            await this.decisionCoordinationService.ThinkAsync(inputContext);
+
+        // then
+        actualContext.Observations.Should()
+            .ContainSingle(observation =>
+                observation.Contains(
+                    "Reply with the revised answer alone, written for the user, with no remarks "
+                        + "about the review, the draft or these observations."));
+    }
 }
