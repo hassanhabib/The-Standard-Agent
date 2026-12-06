@@ -405,6 +405,34 @@ public partial class DecisionCoordinationServiceTests
     }
 
     [Fact]
+    public async Task ShouldKeepAToolCallThatArrivedWholeWhateverTheFinishReasonSaysOnThinkAsync()
+    {
+        // given — the provider says "length", and the call is complete: a call is a decision
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+
+        this.brainServiceMock.Setup(service => service.SpeaksNatively)
+            .Returns(true);
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateAsync(
+                It.IsAny<AgentContext>(), It.IsAny<IReadOnlyList<ToolDefinition>>()))
+                    .ReturnsAsync(new GenerationResult
+                    {
+                        ToolCalls = [new ModelToolCall("call_1", "calculator", "{}")],
+                        FinishReason = "length"
+                    });
+
+        // when
+        AgentContext actualContext =
+            await this.decisionCoordinationService.ThinkAsync(inputContext);
+
+        // then
+        actualContext.DirectionType.Should().Be("calculator");
+        actualContext.Status.Should().NotBe(AgentStatus.Revising);
+    }
+
+    [Fact]
     public async Task ShouldCarryNativeNarrationOnThinkAsync()
     {
         // given
