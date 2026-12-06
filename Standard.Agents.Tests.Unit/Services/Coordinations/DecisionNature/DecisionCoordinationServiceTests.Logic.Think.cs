@@ -369,6 +369,42 @@ public partial class DecisionCoordinationServiceTests
     }
 
     [Fact]
+    public async Task ShouldRefuseWhenTheProviderFilteredTheGenerationOnThinkAsync()
+    {
+        // given — the provider withheld the generation itself. That is a refusal, not an empty
+        // answer and not a non-decision to retry: the difference is the only thing the caller can
+        // act on, and the TypeScript implementation already reads it so (SPEC.md §6.2).
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+
+        this.brainServiceMock.Setup(service => service.SpeaksNatively)
+            .Returns(true);
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateAsync(
+                It.IsAny<AgentContext>(), It.IsAny<IReadOnlyList<ToolDefinition>>()))
+                    .ReturnsAsync(new GenerationResult
+                    {
+                        Content = string.Empty,
+                        FinishReason = "content_filter"
+                    });
+
+        // when
+        AgentContext actualContext =
+            await this.decisionCoordinationService.ThinkAsync(inputContext);
+
+        // then
+        actualContext.DirectionType.Should().Be("Refuse");
+        actualContext.Intent.Should().Be("Refuse");
+        actualContext.Payload.Should().Be("I'm not able to help with that.");
+        actualContext.Status.Should().NotBe(AgentStatus.Revising);
+
+        this.judgeServiceMock.Verify(service =>
+            service.EvaluateAsync(It.IsAny<string>(), It.IsAny<string>()),
+                Times.Never);
+    }
+
+    [Fact]
     public async Task ShouldCarryNativeNarrationOnThinkAsync()
     {
         // given
