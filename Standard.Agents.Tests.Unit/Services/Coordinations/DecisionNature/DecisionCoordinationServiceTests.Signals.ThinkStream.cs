@@ -7,6 +7,7 @@ using FluentAssertions;
 using Moq;
 using Standard.Agents.Models.Clients.Agents;
 using Standard.Agents.Models.Brokers.Generators;
+using Standard.Agents.Models.Brokers.Generators.V1;
 using Standard.Agents.Models.Foundations.Judges;
 using Standard.Agents.Models.Loggings;
 using Standard.Agents.Models.Orchestrations.Agents;
@@ -230,4 +231,47 @@ public partial class DecisionCoordinationServiceTests
 
         decisionStream.Result.Status.Should().Be(AgentStatus.Revising);
     }
+
+    [Fact]
+    public async Task ShouldSignalNonDecisionWhenTheDraftWasCutOffOnThinkStreamAsync()
+    {
+        // given — the provider stopped the model before it chose; the streamed door owes the
+        // same revision the batched door makes, and a consumer learns it as data (SPEC.md §6.2)
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+
+        this.brainServiceMock.Setup(service => service.SpeaksNatively)
+            .Returns(true);
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateAsync(
+                It.IsAny<AgentContext>(), It.IsAny<IReadOnlyList<ToolDefinition>>()))
+                    .ReturnsAsync(new GenerationResult
+                    {
+                        Content = "Here is the start of a very long plan, first I would",
+                        FinishReason = "length",
+                        CompletionTokens = 8192
+                    });
+
+        var expectedSignal = new AgentSignal(AgentSignalKind.NonDecision, []);
+
+        // when
+        IDecisionStream decisionStream =
+            this.decisionCoordinationService.ThinkStreamAsync(inputContext);
+
+        List<AgentStreamEvent> actualEvents = await DrainAsync(decisionStream);
+
+        // then
+        AgentStreamEvent nonDecision = actualEvents.Single(streamEvent =>
+            streamEvent.Content == "the draft was not a decision; revising");
+
+        nonDecision.Type.Should().Be(AgentStreamEventType.Status);
+        nonDecision.Signal.Should().BeEquivalentTo(expectedSignal);
+        decisionStream.Result.Status.Should().Be(AgentStatus.Revising);
+
+        this.judgeServiceMock.Verify(service =>
+            service.EvaluateAsync(It.IsAny<string>(), It.IsAny<string>()),
+                Times.Never);
+    }
+
 }

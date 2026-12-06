@@ -42,3 +42,4 @@ Standard.Agents.Models.Brokers.Generators.V1.GenerationResult.FinishReason.get -
 Standard.Agents.Models.Brokers.Generators.V1.GenerationResult.FinishReason.init -> void
 Standard.Agents.Models.Orchestrations.Agents.AgentContext.FinishReason.get -> string!
 Standard.Agents.Models.Orchestrations.Agents.AgentContext.FinishReason.init -> void
+Standard.Agents.Models.Clients.Agents.AgentSignalKind.NonDecision = 13 -> Standard.Agents.Models.Clients.Agents.AgentSignalKind

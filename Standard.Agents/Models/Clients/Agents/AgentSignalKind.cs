@@ -46,5 +46,8 @@ public enum AgentSignalKind
     ToolCompleted,
 
     // The run stopped at its budget (SPEC.md §4.10).
-    BudgetExceeded
+    BudgetExceeded,
+
+    // The draft was neither a call nor an answer and is being revised (SPEC.md §6.2).
+    NonDecision
 }
