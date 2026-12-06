@@ -359,9 +359,11 @@ public partial class DecisionCoordinationServiceTests
     }
 
     [Fact]
-    public async Task ShouldReturnEmptyAnswerWithoutJudgingOnThinkAsync()
+    public async Task ShouldReviseInsteadOfAnsweringWhenTheDraftIsEmptyOnThinkAsync()
     {
-        // given
+        // given — the model stopped with no words and no call. Handed on, that became the run's
+        // answer, and a framework refusing an empty payload downstream ended the turn as a fault.
+        // An empty reply is never an answer: it is a non-decision, and the turn is a revision.
         AgentContext inputContext = CreateRandomAgentContext();
         SetupGateAllows();
 
@@ -374,8 +376,9 @@ public partial class DecisionCoordinationServiceTests
             await this.decisionCoordinationService.ThinkAsync(inputContext);
 
         // then
-        actualContext.DirectionType.Should().Be("ReturnResponse");
-        actualContext.Payload.Should().BeEmpty();
+        actualContext.Status.Should().Be(AgentStatus.Revising);
+        actualContext.Observations.Should().ContainSingle(observation =>
+            observation.Contains("empty", StringComparison.OrdinalIgnoreCase));
 
         this.judgeServiceMock.Verify(service =>
             service.EvaluateAsync(It.IsAny<string>(), It.IsAny<string>()),
