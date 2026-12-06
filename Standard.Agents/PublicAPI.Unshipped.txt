@@ -38,3 +38,7 @@ Standard.Agents.Models.Loggings.AgentRun.SignalWriter.set -> void
 Standard.Agents.Models.Loggings.AgentRun.SignalAsync(string! description, Standard.Agents.Models.Clients.Agents.AgentSignal! signal) -> System.Threading.Tasks.ValueTask
 const Standard.Agents.Models.Clients.Agents.AgentFailureCodes.DependencyFailed = "dependency_failed" -> string!
 const Standard.Agents.Models.Clients.Agents.AgentFailureCodes.RunFailed = "run_failed" -> string!
+Standard.Agents.Models.Brokers.Generators.V1.GenerationResult.FinishReason.get -> string!
+Standard.Agents.Models.Brokers.Generators.V1.GenerationResult.FinishReason.init -> void
+Standard.Agents.Models.Orchestrations.Agents.AgentContext.FinishReason.get -> string!
+Standard.Agents.Models.Orchestrations.Agents.AgentContext.FinishReason.init -> void

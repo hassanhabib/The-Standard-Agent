@@ -67,5 +67,13 @@ public sealed record GenerationResult
     public int PromptTokens { get; init; }
     public int CompletionTokens { get; init; }
 
+    /// <summary>
+    /// Why the model stopped, as the wire said it: <c>stop</c>, <c>tool_calls</c>, <c>length</c>,
+    /// <c>content_filter</c>, or empty when the provider named none (SPEC.md §6.2). The broker
+    /// only reports it; the tier above maps it, because a generation the provider cut off, or
+    /// filtered, is not an answer, and the content alone cannot say so.
+    /// </summary>
+    public string FinishReason { get; init; } = "";
+
     public bool HasToolCalls => ToolCalls.Count > 0;
 }

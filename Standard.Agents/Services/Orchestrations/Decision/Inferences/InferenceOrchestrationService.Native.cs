@@ -43,7 +43,11 @@ public partial class InferenceOrchestrationService
 
                 // The SAY: line's V1 twin: whichever branch below returns, the prose rides the
                 // context for the loop to screen and voice.
-                Narration = result.Narration
+                Narration = result.Narration,
+
+                // Why the provider stopped, carried so the Decision tier can tell an answer from a
+                // generation that was cut off or filtered (SPEC.md §6.2).
+                FinishReason = result.FinishReason
             },
             sent: context.SystemPrompt + BuildUserMessage(context),
             received: result.Content);

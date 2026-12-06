@@ -510,7 +510,11 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
 
             // Narration is a turn's output too: a refusal or conflict path below bypasses
             // Interpret, and last turn's prose leaking out would be voiced over this turn.
-            Narration = ""
+            Narration = "",
+
+            // So is the finish reason: a text-path turn reports none, and a native turn's
+            // "length" must never be read against the next turn's answer.
+            FinishReason = ""
         };
 
     private async ValueTask<(AgentContext Context, bool IsTerminal)> ResolveSkillConflictAsync(
