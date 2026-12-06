@@ -69,7 +69,11 @@ public sealed class ScriptedNativeGeneratorBroker : IGeneratorBrokerV1
             ],
 
             PromptTokens = reply.PromptTokens,
-            CompletionTokens = reply.CompletionTokens
+            CompletionTokens = reply.CompletionTokens,
+
+            // Why the scripted provider stopped (SPEC.md §6.2): a vector that leaves it out
+            // scripts a model that chose to stop, as every vector before the field did.
+            FinishReason = reply.FinishReason ?? string.Empty
         };
     }
 }
@@ -84,6 +88,7 @@ public sealed record NativeReply(
     List<NativeToolCall>? ToolCalls = null,
     int PromptTokens = 0,
     int CompletionTokens = 0,
-    string? Narration = null);
+    string? Narration = null,
+    string? FinishReason = null);
 
 public sealed record NativeToolCall(string Id, string Name, string ArgumentsJson);

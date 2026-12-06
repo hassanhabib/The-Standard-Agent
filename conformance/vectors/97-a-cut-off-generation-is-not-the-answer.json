@@ -1,0 +1,23 @@
+{
+  "name": "a-cut-off-generation-is-not-the-answer",
+  "description": "SPEC.md 6.2: a decision is a tool call or an answer the user can read. A generation the provider stopped at its output limit before the model chose is neither: it is the model's unfinished working, and read as the answer it reached the person as a draft (live, 34,585 characters of it). The framework reads the provider's finishReason, treats the cut-off draft as a non-decision, sends it back as a revision turn with the fact fed into the observations, and the next generation answers. Before this rule the first reply was the run's result.",
+  "generatorReplies": [],
+  "nativeReplies": [
+    {
+      "content": "Here is the start of a very long plan: first I would consider the capital, which",
+      "finishReason": "length",
+      "completionTokens": 8192
+    },
+    {
+      "content": "Paris",
+      "finishReason": "stop",
+      "completionTokens": 2
+    }
+  ],
+  "tools": {},
+  "prompt": "capital of France?",
+  "expect": {
+    "result": "Paris",
+    "brainSees": "cut off at the output limit after 8192 tokens"
+  }
+}
