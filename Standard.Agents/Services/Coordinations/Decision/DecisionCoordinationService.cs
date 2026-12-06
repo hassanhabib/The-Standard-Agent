@@ -3,6 +3,7 @@
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using Standard.Agents.Brokers.Loggings;
 using Standard.Agents.Models.Clients.Agents;
@@ -38,6 +39,23 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
     private const string RevisionInstruction =
         "Reply with the revised answer alone, written for the user, with no remarks about the "
             + "review, the draft or these observations.";
+
+    // What the next attempt is told after a non-decision (SPEC.md §6.2). The draft itself is
+    // not repeated: an empty one has nothing to repeat.
+    private const string EmptyReplyFeedback =
+        "A previous reply was empty: no words and no tool call. An empty reply is never an "
+            + "answer. Reply with one tool call, or with the answer written for the user.";
+
+    // Words the provider cut at its output limit were the model's working, never a reply: told so,
+    // and told to take a smaller step, because the same step asked again ends the same way.
+    private const string CutOffReplyFeedback =
+        "A previous reply was cut off at the output limit after {0} tokens, before it made a tool "
+            + "call or finished an answer, so it was discarded and nobody read it. Take a smaller "
+            + "step this time: one tool call, or a shorter answer written for the user. Never "
+            + "repeat a reply that long.";
+
+    // The wire's word for a generation stopped at max_tokens (SPEC.md §6.2).
+    private const string LengthFinishReason = "length";
 
     private const string RefuseVerdict = "refuse";
     private const string RouteVerdict = "route";
@@ -119,11 +137,13 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
             return decided;
         }
 
-        // An empty answer is nothing to judge — a judge would (rightly) reject blank input,
-        // which would crash the turn. Return it as-is; the brain simply had nothing to say.
-        if (string.IsNullOrWhiteSpace(decided.Payload))
+        // A final draft that is not a decision is sent back, not judged and not returned
+        // (SPEC.md §6.2): the one rule for every shape of it, batched or streamed.
+        AgentContext? notDecided = await RevisingANonDecisionAsync(context, decided);
+
+        if (notDecided is not null)
         {
-            return decided;
+            return notDecided;
         }
 
         (AgentContext? revising, _) = await RuledByGuardiansAsync(context, decided);
@@ -168,23 +188,8 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
 
         if (judgement.Score < MinimumAcceptableScore)
         {
-            AgentContext revising = context with
-            {
-                Observations =
-                [
-                    .. context.Observations,
-                    RevisionFeedback(judgement, decided.Payload)
-                ],
-
-                Status = AgentStatus.Revising,
-
-                // The rejected draft still cost a model call, and the loop bills the turn from
-                // the context this method hands back — a revision loop the budget cannot see is
-                // exactly where a run burns tokens fastest (SPEC.md §4.10).
-                PromptTokens = decided.PromptTokens,
-                CompletionTokens = decided.CompletionTokens,
-                UsageIsEstimated = decided.UsageIsEstimated
-            };
+            AgentContext revising =
+                Revising(context, decided, RevisionFeedback(judgement, decided.Payload));
 
             return (revising,
                 [Signalled("judge rejected the draft; revising", AgentSignalKind.JudgeRejected)]);
@@ -212,19 +217,8 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
                 "Decision",
                 $"Contract → REJECTED: {shape.Reason}");
 
-            AgentContext revising = context with
-            {
-                Observations =
-                [
-                    .. context.Observations,
-                    ShapeFeedback(shape, decided.Payload)
-                ],
-
-                Status = AgentStatus.Revising,
-                PromptTokens = decided.PromptTokens,
-                CompletionTokens = decided.CompletionTokens,
-                UsageIsEstimated = decided.UsageIsEstimated
-            };
+            AgentContext revising =
+                Revising(context, decided, ShapeFeedback(shape, decided.Payload));
 
             return (revising,
                 [judgeAccepted,
@@ -235,6 +229,76 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
 
         return (null, [judgeAccepted]);
     }
+
+    // A draft sent back for another attempt, whoever sent it: the feedback joins the
+    // observations so the next Brain attempt revises against it rather than blind (SPEC.md
+    // §4.3), and the draft's cost rides out, because the loop bills the turn from the context
+    // this hands back — a revision loop the budget cannot see is exactly where a run burns
+    // tokens fastest (§4.10).
+    private static AgentContext Revising(AgentContext context, AgentContext decided, string feedback) =>
+        context with
+        {
+            Observations = [.. context.Observations, feedback],
+            Status = AgentStatus.Revising,
+            PromptTokens = decided.PromptTokens,
+            CompletionTokens = decided.CompletionTokens,
+            UsageIsEstimated = decided.UsageIsEstimated,
+
+            // What the draft said while it was drafted is the draft's, not the turn before it.
+            Narration = decided.Narration
+        };
+
+    // A decision is one of two things: a tool call, or an answer the user can read. A final draft
+    // that is neither is a non-decision (SPEC.md §6.2): no words and no call, or words the
+    // provider cut at its output limit before they ended. It is not an answer, and not a draft the
+    // Judge can score, so it is sent back as a revision with the fact said, exactly as a malformed
+    // call is a turn the agent recovers from (§6.1). Returned as-is, it used to become the run's
+    // answer: an empty payload a host then refused downstream, so the turn ended as a fault; or
+    // the model's own working, cut mid-sentence, read by the person as a draft. Null when the
+    // draft is a decision.
+    private async ValueTask<AgentContext?> RevisingANonDecisionAsync(
+        AgentContext context,
+        AgentContext decided)
+    {
+        string? feedback = NonDecisionFeedback(decided);
+
+        if (feedback is null)
+        {
+            return null;
+        }
+
+        await this.loggingBroker.LogProcessAsync(
+            "Decision", $"Non-decision → {NonDecisionName(decided)}; revising");
+
+        return Revising(context, decided, feedback);
+    }
+
+    private static string? NonDecisionFeedback(AgentContext decided)
+    {
+        if (string.IsNullOrWhiteSpace(decided.Payload))
+        {
+            return EmptyReplyFeedback;
+        }
+
+        if (WasCutOff(decided))
+        {
+            return string.Format(
+                CultureInfo.InvariantCulture, CutOffReplyFeedback, decided.CompletionTokens);
+        }
+
+        return null;
+    }
+
+    private static string NonDecisionName(AgentContext decided) =>
+        string.IsNullOrWhiteSpace(decided.Payload)
+            ? "empty reply"
+            : $"reply cut off at the output limit after {decided.CompletionTokens} tokens";
+
+    // The provider's own word that it stopped the model, not the model's choice to stop. A tool
+    // call that arrived whole is a decision whatever the reason says; only a final draft is
+    // read against it, and the text path reports no reason, so it is never cut off here.
+    private static bool WasCutOff(AgentContext decided) =>
+        decided.FinishReason.Equals(LengthFinishReason, StringComparison.OrdinalIgnoreCase);
 
     // Aimed, not scolding. A revision the model cannot act on is a turn spent for nothing, so the
     // validator's complaint is repeated verbatim rather than summarised into "invalid".
@@ -364,9 +428,15 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
             yield break;
         }
 
-        if (string.IsNullOrWhiteSpace(decided.Payload))
+        // The batched door's rule, on this door too: a non-decision is sent back, not judged and
+        // not returned, and the consumer learns it as data (SPEC.md §4.14.2, §6.2).
+        AgentContext? notDecided = await RevisingANonDecisionAsync(context, decided);
+
+        if (notDecided is not null)
         {
-            setResult(decided);
+            setResult(notDecided);
+
+            yield return Signalled("the draft was not a decision; revising", AgentSignalKind.NonDecision);
 
             yield break;
         }
@@ -510,7 +580,11 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
 
             // Narration is a turn's output too: a refusal or conflict path below bypasses
             // Interpret, and last turn's prose leaking out would be voiced over this turn.
-            Narration = ""
+            Narration = "",
+
+            // So is the finish reason: a text-path turn reports none, and a native turn's
+            // "length" must never be read against the next turn's answer.
+            FinishReason = ""
         };
 
     private async ValueTask<(AgentContext Context, bool IsTerminal)> ResolveSkillConflictAsync(

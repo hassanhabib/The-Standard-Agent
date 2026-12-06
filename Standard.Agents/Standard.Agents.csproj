@@ -573,7 +573,17 @@
          opinion) appends one "Source: " line per recalled source to a run that answered, after
          the Judge, the same on every door and in the session. SPEC 1.18. New models and a new
          member of shipped AgentContext and PromptRequest: segment 1 advances, 2/3/4 reset. -->
-    <Version>6.0.0.0</Version>
+    <!-- 7.0.0.0 "A Non-Decision Is Never The Answer": the native path read every generation
+         without a tool call as the answer, so a model the provider stopped at its output limit
+         mid-sentence, or one that returned nothing, ended the run with that as its result: the
+         person read unfinished working as a draft, and a host refusing an empty answer downstream
+         reported a fault where the loop had not decided. Every host built its own retry inside its
+         brain broker. GenerationResult and AgentContext carry the provider's FinishReason; the
+         Decision tier reads it: an empty or cut-off final draft is a revision turn with the fact
+         fed into the observations, signalled NonDecision on the stream, never judged and never
+         returned; a content_filter generation is a refusal. SPEC 1.21. New members of shipped
+         GenerationResult and AgentContext and a new signal kind: segment 1 advances, 2/3/4 reset. -->
+    <Version>7.0.0.0</Version>
 
     <Authors>Hassan Habib</Authors>
     <Company>Hassan Habib</Company>

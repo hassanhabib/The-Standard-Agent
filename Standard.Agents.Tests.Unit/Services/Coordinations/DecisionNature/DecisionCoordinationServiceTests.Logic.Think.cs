@@ -302,6 +302,137 @@ public partial class DecisionCoordinationServiceTests
     }
 
     [Fact]
+    public async Task ShouldCarryTheFinishReasonOfANativeGenerationOnThinkAsync()
+    {
+        // given — the provider said why it stopped; the tier above can only act on it if it travels
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+        SetupJudgeApproves();
+
+        this.brainServiceMock.Setup(service => service.SpeaksNatively)
+            .Returns(true);
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateAsync(
+                It.IsAny<AgentContext>(), It.IsAny<IReadOnlyList<ToolDefinition>>()))
+                    .ReturnsAsync(new GenerationResult
+                    {
+                        Content = "The quote is forty dollars.",
+                        FinishReason = "stop"
+                    });
+
+        // when
+        AgentContext actualContext =
+            await this.decisionCoordinationService.ThinkAsync(inputContext);
+
+        // then
+        actualContext.FinishReason.Should().Be("stop");
+        actualContext.Payload.Should().Be("The quote is forty dollars.");
+    }
+
+    [Fact]
+    public async Task ShouldReviseInsteadOfAnsweringWhenANativeGenerationWasCutWithNoCallOnThinkAsync()
+    {
+        // given — the provider stopped the model at its output limit before it made a call or
+        // finished an answer. Read as an answer, the model's own working reached the person as a
+        // draft (34,585 chars of it, live). Words that never ended are not an answer.
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+
+        this.brainServiceMock.Setup(service => service.SpeaksNatively)
+            .Returns(true);
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateAsync(
+                It.IsAny<AgentContext>(), It.IsAny<IReadOnlyList<ToolDefinition>>()))
+                    .ReturnsAsync(new GenerationResult
+                    {
+                        Content = "Here is the start of a very long plan, first I would",
+                        FinishReason = "length",
+                        CompletionTokens = 8192
+                    });
+
+        // when
+        AgentContext actualContext =
+            await this.decisionCoordinationService.ThinkAsync(inputContext);
+
+        // then
+        actualContext.Status.Should().Be(AgentStatus.Revising);
+        actualContext.Observations.Should().ContainSingle(observation =>
+            observation.Contains("cut off", StringComparison.OrdinalIgnoreCase)
+                && observation.Contains("8192", StringComparison.Ordinal));
+        actualContext.CompletionTokens.Should().Be(8192);
+
+        this.judgeServiceMock.Verify(service =>
+            service.EvaluateAsync(It.IsAny<string>(), It.IsAny<string>()),
+                Times.Never);
+    }
+
+    [Fact]
+    public async Task ShouldRefuseWhenTheProviderFilteredTheGenerationOnThinkAsync()
+    {
+        // given — the provider withheld the generation itself. That is a refusal, not an empty
+        // answer and not a non-decision to retry: the difference is the only thing the caller can
+        // act on, and the TypeScript implementation already reads it so (SPEC.md §6.2).
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+
+        this.brainServiceMock.Setup(service => service.SpeaksNatively)
+            .Returns(true);
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateAsync(
+                It.IsAny<AgentContext>(), It.IsAny<IReadOnlyList<ToolDefinition>>()))
+                    .ReturnsAsync(new GenerationResult
+                    {
+                        Content = string.Empty,
+                        FinishReason = "content_filter"
+                    });
+
+        // when
+        AgentContext actualContext =
+            await this.decisionCoordinationService.ThinkAsync(inputContext);
+
+        // then
+        actualContext.DirectionType.Should().Be("Refuse");
+        actualContext.Intent.Should().Be("Refuse");
+        actualContext.Payload.Should().Be("I'm not able to help with that.");
+        actualContext.Status.Should().NotBe(AgentStatus.Revising);
+
+        this.judgeServiceMock.Verify(service =>
+            service.EvaluateAsync(It.IsAny<string>(), It.IsAny<string>()),
+                Times.Never);
+    }
+
+    [Fact]
+    public async Task ShouldKeepAToolCallThatArrivedWholeWhateverTheFinishReasonSaysOnThinkAsync()
+    {
+        // given — the provider says "length", and the call is complete: a call is a decision
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+
+        this.brainServiceMock.Setup(service => service.SpeaksNatively)
+            .Returns(true);
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateAsync(
+                It.IsAny<AgentContext>(), It.IsAny<IReadOnlyList<ToolDefinition>>()))
+                    .ReturnsAsync(new GenerationResult
+                    {
+                        ToolCalls = [new ModelToolCall("call_1", "calculator", "{}")],
+                        FinishReason = "length"
+                    });
+
+        // when
+        AgentContext actualContext =
+            await this.decisionCoordinationService.ThinkAsync(inputContext);
+
+        // then
+        actualContext.DirectionType.Should().Be("calculator");
+        actualContext.Status.Should().NotBe(AgentStatus.Revising);
+    }
+
+    [Fact]
     public async Task ShouldCarryNativeNarrationOnThinkAsync()
     {
         // given
@@ -330,9 +461,11 @@ public partial class DecisionCoordinationServiceTests
     }
 
     [Fact]
-    public async Task ShouldReturnEmptyAnswerWithoutJudgingOnThinkAsync()
+    public async Task ShouldReviseInsteadOfAnsweringWhenTheDraftIsEmptyOnThinkAsync()
     {
-        // given
+        // given — the model stopped with no words and no call. Handed on, that became the run's
+        // answer, and a framework refusing an empty payload downstream ended the turn as a fault.
+        // An empty reply is never an answer: it is a non-decision, and the turn is a revision.
         AgentContext inputContext = CreateRandomAgentContext();
         SetupGateAllows();
 
@@ -345,8 +478,9 @@ public partial class DecisionCoordinationServiceTests
             await this.decisionCoordinationService.ThinkAsync(inputContext);
 
         // then
-        actualContext.DirectionType.Should().Be("ReturnResponse");
-        actualContext.Payload.Should().BeEmpty();
+        actualContext.Status.Should().Be(AgentStatus.Revising);
+        actualContext.Observations.Should().ContainSingle(observation =>
+            observation.Contains("empty", StringComparison.OrdinalIgnoreCase));
 
         this.judgeServiceMock.Verify(service =>
             service.EvaluateAsync(It.IsAny<string>(), It.IsAny<string>()),

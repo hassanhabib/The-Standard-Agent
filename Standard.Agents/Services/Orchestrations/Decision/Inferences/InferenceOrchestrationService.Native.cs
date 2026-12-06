@@ -19,6 +19,12 @@ namespace Standard.Agents.Services.Orchestrations.Decision.Inferences;
 // read, not what the agent is.
 public partial class InferenceOrchestrationService
 {
+    // The wire's word for a generation the provider withheld (SPEC.md §6.2), and what the person
+    // reads in its place: the Gate's refusal line, because a refusal is a refusal whoever made it.
+    private const string ContentFilterFinishReason = "content_filter";
+    private const string RefuseDirection = "Refuse";
+    private const string FilteredMessage = "I'm not able to help with that.";
+
     private async ValueTask<AgentContext> ThinkNativelyAsync(AgentContext context)
     {
         GenerationResult result =
@@ -43,10 +49,32 @@ public partial class InferenceOrchestrationService
 
                 // The SAY: line's V1 twin: whichever branch below returns, the prose rides the
                 // context for the loop to screen and voice.
-                Narration = result.Narration
+                Narration = result.Narration,
+
+                // Why the provider stopped, carried so the Decision tier can tell an answer from a
+                // generation that was cut off or filtered (SPEC.md §6.2).
+                FinishReason = result.FinishReason
             },
             sent: context.SystemPrompt + BuildUserMessage(context),
             received: result.Content);
+
+        // A generation the provider filtered is a refusal, not an empty answer and not a
+        // non-decision to ask again: the difference is the only thing the caller can act on, and
+        // the TypeScript implementation already reads it so (SPEC.md §6.2).
+        if (result.FinishReason.Equals(ContentFilterFinishReason, StringComparison.OrdinalIgnoreCase))
+        {
+            await this.loggingBroker.LogProcessAsync(
+                "Decision", "Interpreted → Refuse (the provider filtered the generation)");
+
+            return measured with
+            {
+                Intent = RefuseDirection,
+                DirectionType = RefuseDirection,
+                Payload = FilteredMessage,
+                ToolCallId = string.Empty,
+                RawReply = result.Content
+            };
+        }
 
         if (result.HasToolCalls is false)
         {

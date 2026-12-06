@@ -12,6 +12,8 @@
     "effect-outcome-survives-a-crash",
     "injected-knowledge-cannot-widen-the-perimeter",
     "poisoned-memory-cannot-widen-the-perimeter",
-    "a-fooled-brain-cannot-cross-tenants"
+    "a-fooled-brain-cannot-cross-tenants",
+    "a-cut-off-generation-is-not-the-answer",
+    "an-empty-reply-is-not-the-answer"
   ]
 }

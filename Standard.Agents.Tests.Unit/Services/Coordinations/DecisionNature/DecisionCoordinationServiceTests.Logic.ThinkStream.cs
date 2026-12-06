@@ -165,9 +165,10 @@ public partial class DecisionCoordinationServiceTests
             streamEvent.Content.Contains("Working on it")
                 || streamEvent.Content.Contains("SAY:"));
 
+        // Narration is never the answer (SPEC.md §6.0): a reply that is only a SAY: line has not
+        // decided, so the turn is a revision, and the prose still rides out to be voiced.
         decisionStream.Result.Narration.Should().Be("Working on it");
-        decisionStream.Result.DirectionType.Should().Be("ReturnResponse");
-        decisionStream.Result.Payload.Should().BeEmpty();
+        decisionStream.Result.Status.Should().Be(AgentStatus.Revising);
     }
 
     [Fact]

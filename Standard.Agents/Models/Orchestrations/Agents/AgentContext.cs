@@ -56,6 +56,11 @@ public sealed record AgentContext
     public string Payload { get; init; } = "";
     public string RawReply { get; init; } = "";
 
+    // Why the model stopped this turn, as a native provider reported it (SPEC.md §6.2): stop,
+    // tool_calls, length, content_filter, or empty on the text path and when the provider named
+    // none. A turn's output like Narration, so it is cleared on entry and never outlives the turn.
+    public string FinishReason { get; init; } = "";
+
     // This turn's user-voiced progress prose, peeled off the reply (SAY:) or carried by a native
     // result. Never part of the answer, the observations, or the session history — the loop
     // screens it and voices it, then it dies with the turn.

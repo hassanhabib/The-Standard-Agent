@@ -1,0 +1,14 @@
+{
+  "name": "an-empty-reply-is-not-the-answer",
+  "description": "SPEC.md 6.2, 4.3: a reply with no words and no tool call is a non-decision, on the text protocol as on the native one. Returned as the answer, an empty payload was refused downstream by a host and the turn ended as a fault with nothing to show, when the loop had simply not decided. The empty reply is sent back as a revision turn with the fact fed into the observations, and the next generation answers.",
+  "generatorReplies": [
+    "FINAL:",
+    "FINAL: Paris"
+  ],
+  "tools": {},
+  "prompt": "capital of France?",
+  "expect": {
+    "result": "Paris",
+    "brainSees": "A previous reply was empty"
+  }
+}
