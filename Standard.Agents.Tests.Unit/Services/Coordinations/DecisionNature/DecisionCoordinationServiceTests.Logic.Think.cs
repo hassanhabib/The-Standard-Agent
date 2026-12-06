@@ -302,6 +302,35 @@ public partial class DecisionCoordinationServiceTests
     }
 
     [Fact]
+    public async Task ShouldCarryTheFinishReasonOfANativeGenerationOnThinkAsync()
+    {
+        // given — the provider said why it stopped; the tier above can only act on it if it travels
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+        SetupJudgeApproves();
+
+        this.brainServiceMock.Setup(service => service.SpeaksNatively)
+            .Returns(true);
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateAsync(
+                It.IsAny<AgentContext>(), It.IsAny<IReadOnlyList<ToolDefinition>>()))
+                    .ReturnsAsync(new GenerationResult
+                    {
+                        Content = "The quote is forty dollars.",
+                        FinishReason = "stop"
+                    });
+
+        // when
+        AgentContext actualContext =
+            await this.decisionCoordinationService.ThinkAsync(inputContext);
+
+        // then
+        actualContext.FinishReason.Should().Be("stop");
+        actualContext.Payload.Should().Be("The quote is forty dollars.");
+    }
+
+    [Fact]
     public async Task ShouldCarryNativeNarrationOnThinkAsync()
     {
         // given
