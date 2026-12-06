@@ -331,6 +331,44 @@ public partial class DecisionCoordinationServiceTests
     }
 
     [Fact]
+    public async Task ShouldReviseInsteadOfAnsweringWhenANativeGenerationWasCutWithNoCallOnThinkAsync()
+    {
+        // given — the provider stopped the model at its output limit before it made a call or
+        // finished an answer. Read as an answer, the model's own working reached the person as a
+        // draft (34,585 chars of it, live). Words that never ended are not an answer.
+        AgentContext inputContext = CreateRandomAgentContext();
+        SetupGateAllows();
+
+        this.brainServiceMock.Setup(service => service.SpeaksNatively)
+            .Returns(true);
+
+        this.brainServiceMock.Setup(service =>
+            service.GenerateAsync(
+                It.IsAny<AgentContext>(), It.IsAny<IReadOnlyList<ToolDefinition>>()))
+                    .ReturnsAsync(new GenerationResult
+                    {
+                        Content = "Here is the start of a very long plan, first I would",
+                        FinishReason = "length",
+                        CompletionTokens = 8192
+                    });
+
+        // when
+        AgentContext actualContext =
+            await this.decisionCoordinationService.ThinkAsync(inputContext);
+
+        // then
+        actualContext.Status.Should().Be(AgentStatus.Revising);
+        actualContext.Observations.Should().ContainSingle(observation =>
+            observation.Contains("cut off", StringComparison.OrdinalIgnoreCase)
+                && observation.Contains("8192", StringComparison.Ordinal));
+        actualContext.CompletionTokens.Should().Be(8192);
+
+        this.judgeServiceMock.Verify(service =>
+            service.EvaluateAsync(It.IsAny<string>(), It.IsAny<string>()),
+                Times.Never);
+    }
+
+    [Fact]
     public async Task ShouldCarryNativeNarrationOnThinkAsync()
     {
         // given
