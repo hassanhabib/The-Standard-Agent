@@ -242,7 +242,10 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
             Status = AgentStatus.Revising,
             PromptTokens = decided.PromptTokens,
             CompletionTokens = decided.CompletionTokens,
-            UsageIsEstimated = decided.UsageIsEstimated
+            UsageIsEstimated = decided.UsageIsEstimated,
+
+            // What the draft said while it was drafted is the draft's, not the turn before it.
+            Narration = decided.Narration
         };
 
     // A decision is one of two things: a tool call, or an answer the user can read. A final draft
@@ -425,9 +428,15 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
             yield break;
         }
 
-        if (string.IsNullOrWhiteSpace(decided.Payload))
+        // The batched door's rule, on this door too: a non-decision is sent back, not judged and
+        // not returned, and the consumer learns it as data (SPEC.md §4.14.2, §6.2).
+        AgentContext? notDecided = await RevisingANonDecisionAsync(context, decided);
+
+        if (notDecided is not null)
         {
-            setResult(decided);
+            setResult(notDecided);
+
+            yield return Signalled("the draft was not a decision; revising", AgentSignalKind.NonDecision);
 
             yield break;
         }
