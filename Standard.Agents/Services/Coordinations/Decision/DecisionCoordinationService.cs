@@ -3,6 +3,7 @@
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using Standard.Agents.Brokers.Loggings;
 using Standard.Agents.Models.Clients.Agents;
@@ -44,6 +45,17 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
     private const string EmptyReplyFeedback =
         "A previous reply was empty: no words and no tool call. An empty reply is never an "
             + "answer. Reply with one tool call, or with the answer written for the user.";
+
+    // Words the provider cut at its output limit were the model's working, never a reply: told so,
+    // and told to take a smaller step, because the same step asked again ends the same way.
+    private const string CutOffReplyFeedback =
+        "A previous reply was cut off at the output limit after {0} tokens, before it made a tool "
+            + "call or finished an answer, so it was discarded and nobody read it. Take a smaller "
+            + "step this time: one tool call, or a shorter answer written for the user. Never "
+            + "repeat a reply that long.";
+
+    // The wire's word for a generation stopped at max_tokens (SPEC.md §6.2).
+    private const string LengthFinishReason = "length";
 
     private const string RefuseVerdict = "refuse";
     private const string RouteVerdict = "route";
@@ -234,11 +246,13 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
         };
 
     // A decision is one of two things: a tool call, or an answer the user can read. A final draft
-    // that is neither is a non-decision (SPEC.md §6.2): no words and no call. It is not an answer,
-    // and not a draft the Judge can score, so it is sent back as a revision with the fact said,
-    // exactly as a malformed call is a turn the agent recovers from (§6.1). Returned as-is, it
-    // used to become the run's answer: an empty payload a host then refused downstream, so the
-    // turn ended as a fault with nothing to show. Null when the draft is a decision.
+    // that is neither is a non-decision (SPEC.md §6.2): no words and no call, or words the
+    // provider cut at its output limit before they ended. It is not an answer, and not a draft the
+    // Judge can score, so it is sent back as a revision with the fact said, exactly as a malformed
+    // call is a turn the agent recovers from (§6.1). Returned as-is, it used to become the run's
+    // answer: an empty payload a host then refused downstream, so the turn ended as a fault; or
+    // the model's own working, cut mid-sentence, read by the person as a draft. Null when the
+    // draft is a decision.
     private async ValueTask<AgentContext?> RevisingANonDecisionAsync(
         AgentContext context,
         AgentContext decided)
@@ -263,11 +277,25 @@ public partial class DecisionCoordinationService : IDecisionCoordinationService
             return EmptyReplyFeedback;
         }
 
+        if (WasCutOff(decided))
+        {
+            return string.Format(
+                CultureInfo.InvariantCulture, CutOffReplyFeedback, decided.CompletionTokens);
+        }
+
         return null;
     }
 
     private static string NonDecisionName(AgentContext decided) =>
-        string.IsNullOrWhiteSpace(decided.Payload) ? "empty reply" : "non-decision";
+        string.IsNullOrWhiteSpace(decided.Payload)
+            ? "empty reply"
+            : $"reply cut off at the output limit after {decided.CompletionTokens} tokens";
+
+    // The provider's own word that it stopped the model, not the model's choice to stop. A tool
+    // call that arrived whole is a decision whatever the reason says; only a final draft is
+    // read against it, and the text path reports no reason, so it is never cut off here.
+    private static bool WasCutOff(AgentContext decided) =>
+        decided.FinishReason.Equals(LengthFinishReason, StringComparison.OrdinalIgnoreCase);
 
     // Aimed, not scolding. A revision the model cannot act on is a turn spent for nothing, so the
     // validator's complaint is repeated verbatim rather than summarised into "invalid".
