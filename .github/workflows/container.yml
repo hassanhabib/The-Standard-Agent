@@ -82,7 +82,7 @@ jobs:
     # arm64 image is cross-compiled rather than built under emulation.
     - name: Building The Image
       id: build
-      uses: docker/build-push-action@v6
+      uses: docker/build-push-action@v7
       with:
         context: .
         file: Standard.Agents.Host/Dockerfile
