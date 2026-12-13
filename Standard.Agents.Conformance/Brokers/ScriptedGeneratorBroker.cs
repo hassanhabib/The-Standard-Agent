@@ -15,12 +15,19 @@ public sealed class ScriptedGeneratorBroker : IGeneratorBroker
     private int index;
     private int remainingTransientFailures;
 
+    // The shape of a provider that went away mid-run (SPEC.md §4.10, v1.22): every reply the
+    // script holds is given once, then every call after them fails — a Brain that answered the
+    // first turn and was unavailable for the second.
+    private readonly bool faultsWhenExhausted;
+
     public ScriptedGeneratorBroker(
         IReadOnlyList<string> replies,
-        int transientFailures = 0)
+        int transientFailures = 0,
+        bool faultsWhenExhausted = false)
     {
         this.replies = replies;
         this.remainingTransientFailures = transientFailures;
+        this.faultsWhenExhausted = faultsWhenExhausted;
     }
 
     public async ValueTask<string> GenerateAsync(string systemPrompt, string userPrompt)
@@ -34,6 +41,14 @@ public sealed class ScriptedGeneratorBroker : IGeneratorBroker
 
             throw new HttpRequestException(
                 "scripted transient failure",
+                inner: null,
+                statusCode: HttpStatusCode.ServiceUnavailable);
+        }
+
+        if (this.faultsWhenExhausted && this.index >= this.replies.Count)
+        {
+            throw new HttpRequestException(
+                "scripted provider failure",
                 inner: null,
                 statusCode: HttpStatusCode.ServiceUnavailable);
         }

@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------
+﻿// ---------------------------------------------------------------
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
@@ -32,6 +32,11 @@ public partial class RunManagementService : IRunManagementService
 
     private const string TurnsExhaustedMessage =
         "I ran out of turns before an answer was ready; nothing was delivered.";
+
+    // The same stop, told after a change: "nothing was delivered" would be false of a run that
+    // wrote a file before its turns ran out, and what WAS done follows (SPEC.md §4.10, v1.22).
+    private const string TurnsExhaustedAfterChangesMessage =
+        "I ran out of turns before an answer was ready.";
 
     // Above the default turn cap, so a composition that never set it is bounded by the turn cap
     // exactly as before (SPEC.md §4.10, v1.14).
@@ -583,6 +588,15 @@ public partial class RunManagementService : IRunManagementService
         // estimate in the sum makes the sum an estimate.
         bool runUsageIsEstimated = false;
 
+        // A fault after a change (SPEC.md §4.10, v1.22): the run wrote a file, then lost its
+        // model. The write happened whatever the fault says, so the run ends as a stop that says
+        // what it did, not as a bare error with an empty answer — watched live, where a page sat
+        // on disk and the caller was told nothing. A fault that found nothing performed surfaces
+        // as it always did, unwound first; a cancellation mid-turn is a cancellation.
+        AgentFailure? faultedFailure = null;
+
+        try
+        {
         for (int turn = 0; turn < this.maxTurns; turn++)
         {
             if (cancellationToken.IsCancellationRequested)
@@ -601,7 +615,7 @@ public partial class RunManagementService : IRunManagementService
 
             if (IsGoingInCircles())
             {
-                stoppedBecause = CirclesMessage;
+                stoppedBecause = RunPerformedAChange() ? CirclesAfterChangesMessage : CirclesMessage;
 
                 break;
             }
@@ -612,7 +626,7 @@ public partial class RunManagementService : IRunManagementService
             await this.loggingBroker.LogTurnAsync(turn);
 
             await this.loggingBroker.LogStepAsync(AgentStep.Data);
-            context = await RecallOrUnwindAsync(context);
+            context = await this.dataCoordinationService.RecallAsync(context);
 
             AgentSignal? toolsOffered = ToolsOffered(offeredToolNames);
 
@@ -631,7 +645,7 @@ public partial class RunManagementService : IRunManagementService
                     this.decisionCoordinationService.ThinkStreamAsync(context, cancellationToken);
 
                 await foreach (AgentStreamEvent decisionEvent in
-                    UnwoundOnFaultAsync(decisionStream, cancellationToken))
+                    decisionStream.WithCancellation(cancellationToken))
                 {
                     await events.WriteAsync(decisionEvent, abandoned);
                 }
@@ -640,7 +654,7 @@ public partial class RunManagementService : IRunManagementService
             }
             else
             {
-                context = await ThoughtOrUnwindAsync(context);
+                context = await this.decisionCoordinationService.ThinkAsync(context);
             }
 
             spend.AddTokens(context.PromptTokens, context.CompletionTokens);
@@ -692,8 +706,8 @@ public partial class RunManagementService : IRunManagementService
             // receive the text the Brain was protected from (SPEC.md §4.9).
             int observedBefore = context.Observations.Count;
 
-            context = await ActOrUnwindAsync(context);
-            context = await ScreenedOrUnwindAsync(context, observedBefore);
+            context = await this.directionCoordinationService.ActAsync(context);
+            context = await ScreenedAsync(context, observedBefore);
 
             // A transfer is terminal by meaning: the specialist's answer IS the answer,
             // delivered as delivered — the outer Brain never gets a synthesis turn to rewrite
@@ -759,45 +773,64 @@ public partial class RunManagementService : IRunManagementService
                 break;
             }
         }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException
+            && RunPerformedAChange())
+        {
+            Exception mapped = await MappedAndLoggedAsync(exception);
+            string faultSentence = DeepestOwnMessageOf(mapped);
 
-        // Cancelled or out of budget. Reported as a Status rather than a Response, because it is
-        // not an answer — and never remembered or written back as one: the next prompt would
-        // otherwise be told the agent said something it never said (SPEC.md §4.10, §4.11).
+            stoppedBecause = faultSentence;
+            faultedFailure = FaultedFailure(mapped, faultSentence);
+        }
+        catch (Exception)
+        {
+            // Every step of the one loop unwinds before its fault surfaces: a run that performed
+            // effects and then failed is not left with them standing unannounced (SPEC.md §4.9).
+            await UnwindAsync();
+
+            throw;
+        }
+
+        // Cancelled, out of budget, going in circles, or faulted after a change. Reported as a
+        // Status rather than a Response, because it is not an answer — and never remembered or
+        // written back as one: the next prompt would otherwise be told the agent said something
+        // it never said (SPEC.md §4.10, §4.11). The one Status event carries the whole stop: why,
+        // what compensation left, what was done — and the failure record, so an exposer reading
+        // the stream can end it with the error the stop is (SPEC.md §3.6, §4.14.3, v1.22).
         if (stoppedBecause is not null)
         {
             await this.loggingBroker.LogOutcomeAsync($"stopped: {stoppedBecause}");
-
-            await events.WriteAsync(
-                new AgentStreamEvent(AgentStreamEventType.Status, stoppedBecause)
-                {
-                    Signal = BudgetExceeded(stoppedBecause)
-                },
-                abandoned);
 
             context = context with { Status = AgentStatus.Failed };
 
             // A run that stopped without delivering an answer may have left effects behind
             // (SPEC.md §4.9); the caller is told what was unwound and what stood.
-            string stoppedUnwound = await UnwindAsync();
+            Unwinding stoppedUnwinding = await UnwindAsync();
 
-            if (string.IsNullOrEmpty(stoppedUnwound) is false)
-            {
-                await events.WriteAsync(
-                    new AgentStreamEvent(AgentStreamEventType.Status, stoppedUnwound), abandoned);
-            }
+            string stoppedResult =
+                StopResult(stoppedBecause, stoppedUnwinding.Report, WhatWasDone(stoppedUnwinding));
+
+            AgentFailure? stoppedFailure = faultedFailure is null
+                ? StoppedFailure(stoppedBecause, stoppedResult)
+                : faultedFailure with { Message = stoppedResult };
+
+            await events.WriteAsync(
+                new AgentStreamEvent(AgentStreamEventType.Status, stoppedResult)
+                {
+                    Signal = BudgetExceeded(stoppedBecause),
+                    Failure = stoppedFailure
+                },
+                abandoned);
 
             await this.loggingBroker.LogOutcomeAsync($"done: {context.Status}");
 
             this.telemetryBroker.RecordRunOutcome(
                 context.Status.ToString(), runPromptTokens, runCompletionTokens);
 
-            string stoppedResult = string.IsNullOrEmpty(stoppedUnwound)
-                ? stoppedBecause
-                : $"{stoppedBecause} {stoppedUnwound}";
-
             setOutcome(new AgentOutcome(stoppedResult, AgentStatus.Failed)
             {
-                Failure = StoppedFailure(stoppedBecause, stoppedResult)
+                Failure = stoppedFailure
             });
 
             return;
@@ -810,19 +843,28 @@ public partial class RunManagementService : IRunManagementService
         // never said (SPEC.md §4.10, §4.11). Status stays Working: the run stopped mid-work.
         if (context.Status is AgentStatus.Working)
         {
-            await this.loggingBroker.LogOutcomeAsync($"stopped: {TurnsExhaustedMessage}");
+            string turnsExhausted = RunPerformedAChange()
+                ? TurnsExhaustedAfterChangesMessage
+                : TurnsExhaustedMessage;
+
+            await this.loggingBroker.LogOutcomeAsync($"stopped: {turnsExhausted}");
+
+            Unwinding cappedUnwinding = await UnwindAsync();
+
+            string cappedResult =
+                StopResult(turnsExhausted, cappedUnwinding.Report, WhatWasDone(cappedUnwinding));
+
+            // With the code that says why, beside the status that says it stopped mid-work
+            // (SPEC.md §3.6, v1.14).
+            var cappedFailure = new AgentFailure(
+                AgentFailureCategory.Service, AgentFailureCodes.TurnsExhausted, cappedResult);
 
             await events.WriteAsync(
-                new AgentStreamEvent(AgentStreamEventType.Status, TurnsExhaustedMessage),
+                new AgentStreamEvent(AgentStreamEventType.Status, cappedResult)
+                {
+                    Failure = cappedFailure
+                },
                 abandoned);
-
-            string cappedUnwound = await UnwindAsync();
-
-            if (string.IsNullOrEmpty(cappedUnwound) is false)
-            {
-                await events.WriteAsync(
-                    new AgentStreamEvent(AgentStreamEventType.Status, cappedUnwound), abandoned);
-            }
 
             await this.loggingBroker.LogOutcomeAsync($"done: {context.Status}");
 
@@ -831,16 +873,9 @@ public partial class RunManagementService : IRunManagementService
             this.telemetryBroker.RecordRunOutcome(
                 context.Status.ToString(), runPromptTokens, runCompletionTokens);
 
-            string cappedResult = string.IsNullOrEmpty(cappedUnwound)
-                ? TurnsExhaustedMessage
-                : $"{TurnsExhaustedMessage} {cappedUnwound}";
-
-            // With the code that says why, beside the status that says it stopped mid-work
-            // (SPEC.md §3.6, v1.14).
             setOutcome(new AgentOutcome(cappedResult, context.Status)
             {
-                Failure = new AgentFailure(
-                    AgentFailureCategory.Service, AgentFailureCodes.TurnsExhausted, cappedResult)
+                Failure = cappedFailure
             });
 
             return;

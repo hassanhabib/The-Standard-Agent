@@ -411,12 +411,14 @@ async Task<VectorRun> RunVectorAsync(Vector vector)
     // The honoring Brain by default; the one that never opted in when the vector certifies
     // degradation, so the interface's real default members are what degrade — not a simulation.
     ScriptedHonoringGeneratorBroker? honoringGenerator = vector.BrokerHonorsRequest
-        ? new ScriptedHonoringGeneratorBroker(vector.GeneratorReplies, vector.TransientFailures)
+        ? new ScriptedHonoringGeneratorBroker(
+            vector.GeneratorReplies, vector.TransientFailures, vector.GeneratorFaultsWhenExhausted)
         : null;
 
     IGeneratorBroker scriptedGenerator = honoringGenerator is not null
         ? honoringGenerator
-        : new ScriptedGeneratorBroker(vector.GeneratorReplies, vector.TransientFailures);
+        : new ScriptedGeneratorBroker(
+            vector.GeneratorReplies, vector.TransientFailures, vector.GeneratorFaultsWhenExhausted);
 
     var recordingGenerator = new RecordingGeneratorBroker(
         scriptedGenerator,

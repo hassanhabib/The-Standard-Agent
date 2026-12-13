@@ -16,6 +16,8 @@
     "cancellation-stops-the-loop",
     "transient-failure-recovers",
     "a-model-narrates-before-acting",
-    "a-refused-narration-is-withheld"
+    "a-refused-narration-is-withheld",
+    "a-run-that-faults-after-a-change-says-what-it-did",
+    "a-run-out-of-turns-after-a-change-says-what-it-did"
   ]
 }

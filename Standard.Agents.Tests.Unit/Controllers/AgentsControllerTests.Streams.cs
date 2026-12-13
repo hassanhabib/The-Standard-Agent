@@ -188,4 +188,82 @@ public partial class AgentsControllerTests
                 + "failure: {\"category\":\"Dependency\",\"code\":\"dependency_failed\","
                 + "\"message\":\"The brain answered 502 Bad Gateway. It is running but failed this request: try again, or check the provider.\"}\n\n");
     }
+
+    // A run that faulted after it changed something ends as a stop rather than a raised fault
+    // (SPEC.md §4.10, v1.22), so the exposer learns of it from the Status event that carries the
+    // failure. The stream still ends with the Error frame a consumer switches on, built from that
+    // failure, and the Status frame carries the record as a field of its own.
+    [Fact]
+    public async Task ShouldEndTheStreamWithAnErrorEventIfTheRunStoppedOnAFaultOnPostStreamAsync()
+    {
+        // given
+        using var responseBody = new MemoryStream();
+        AgentsController streamingController = CreateStreamingController(responseBody);
+
+        string stopped =
+            "The brain answered 502 Bad Gateway. It is running but failed this request: try again, "
+                + "or check the provider. What was done: write_file index.html.";
+
+        var failure = new AgentFailure(
+            AgentFailureCategory.Dependency, AgentFailureCodes.DependencyFailed, stopped);
+
+        this.agentMock.Setup(agent =>
+            agent.StreamPromptAsync("what is owed", It.IsAny<CancellationToken>()))
+                .Returns(Events(
+                    new AgentStreamEvent(AgentStreamEventType.Tool, "write_file: write_file done"),
+                    new AgentStreamEvent(AgentStreamEventType.Status, stopped) { Failure = failure }));
+
+        // when
+        await streamingController.PostStreamAsync(new AgentRunRequest(Prompt: "what is owed"));
+
+        // then
+        string streamed = System.Text.Encoding.UTF8.GetString(responseBody.ToArray());
+
+        string failureJson =
+            "{\"category\":\"Dependency\",\"code\":\"dependency_failed\",\"message\":\"" + stopped + "\"}";
+
+        streamed.Should().Be(
+            "event: Tool\ndata: write_file: write_file done\n\n"
+                + $"event: Status\ndata: {stopped}\nfailure: {failureJson}\n\n"
+                + $"event: Error\ndata: {stopped}\nfailure: {failureJson}\n\n");
+    }
+
+    // A stop that was not a fault — a budget, the turn cap, a cancellation — carries its failure on
+    // the Status frame too, and ends the stream as it always did: no Error frame, because nothing
+    // faulted (SPEC.md §4.14.3).
+    [Fact]
+    public async Task ShouldCarryAStopsFailureOnItsStatusFrameWithoutAnErrorEventOnPostStreamAsync()
+    {
+        // given
+        using var responseBody = new MemoryStream();
+        AgentsController streamingController = CreateStreamingController(responseBody);
+        string stopped = "The token budget for this request was exhausted before it completed.";
+
+        var failure = new AgentFailure(
+            AgentFailureCategory.Service, AgentFailureCodes.BudgetExhausted, stopped);
+
+        this.agentMock.Setup(agent =>
+            agent.StreamPromptAsync("what is owed", It.IsAny<CancellationToken>()))
+                .Returns(Events(new AgentStreamEvent(AgentStreamEventType.Status, stopped) { Failure = failure }));
+
+        // when
+        await streamingController.PostStreamAsync(new AgentRunRequest(Prompt: "what is owed"));
+
+        // then
+        string streamed = System.Text.Encoding.UTF8.GetString(responseBody.ToArray());
+
+        streamed.Should().Be(
+            $"event: Status\ndata: {stopped}\n"
+                + "failure: {\"category\":\"Service\",\"code\":\"budget_exhausted\",\"message\":\"" + stopped + "\"}\n\n");
+    }
+
+    private static async IAsyncEnumerable<AgentStreamEvent> Events(params AgentStreamEvent[] streamEvents)
+    {
+        await Task.CompletedTask;
+
+        foreach (AgentStreamEvent streamEvent in streamEvents)
+        {
+            yield return streamEvent;
+        }
+    }
 }

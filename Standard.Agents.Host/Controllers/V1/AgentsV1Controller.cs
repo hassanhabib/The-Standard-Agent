@@ -71,6 +71,14 @@ public class AgentsV1Controller : ControllerBase
                 string frame = ToServerSentEvent(streamEvent);
 
                 await Response.WriteAsync(frame, HttpContext.RequestAborted);
+
+                if (ServerSentFailures.EndsTheStream(streamEvent))
+                {
+                    await Response.WriteAsync(
+                        ServerSentFailures.ToErrorFrame(streamEvent.Failure!),
+                        HttpContext.RequestAborted);
+                }
+
                 await Response.Body.FlushAsync(HttpContext.RequestAborted);
             }
         }
@@ -188,6 +196,7 @@ public class AgentsV1Controller : ControllerBase
         }
 
         ServerSentSignals.AppendSignal(frame, streamEvent);
+        ServerSentFailures.AppendFailure(frame, streamEvent);
 
         frame.Append('\n');
 

@@ -1,15 +1,13 @@
-// ---------------------------------------------------------------
+﻿// ---------------------------------------------------------------
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 
-using System.Runtime.CompilerServices;
 using Standard.Agents.Models.Clients.Agents;
 using Standard.Agents.Models.Coordinations.Agents;
 using Standard.Agents.Models.Loggings;
 using Standard.Agents.Models.Orchestrations.Agents;
 using Standard.Agents.Models.Orchestrations.Effects;
-using Standard.Agents.Services.Coordinations.Decision;
 
 namespace Standard.Agents.Services.Managements;
 
@@ -35,7 +33,7 @@ public partial class RunManagementService
     // a caller reading either one is told the same thing.
     private AgentFailure? StoppedFailure(string stoppedBecause, string result)
     {
-        if (stoppedBecause == CirclesMessage)
+        if (stoppedBecause == CirclesMessage || stoppedBecause == CirclesAfterChangesMessage)
         {
             return new AgentFailure(AgentFailureCategory.Service, AgentFailureCodes.GoingInCircles, result);
         }
@@ -60,9 +58,15 @@ public partial class RunManagementService
         (AgentRun.Current?.ReplaysOfLatestAsk ?? 0) + 1 >= this.identicalCallLimit;
 
     private string CirclesMessage =>
+        $"{CirclesSentence}; nothing was delivered.";
+
+    // The same stop after a change, where "nothing was delivered" would be false (SPEC.md §4.10,
+    // v1.22); what was done follows it.
+    private string CirclesAfterChangesMessage => $"{CirclesSentence}.";
+
+    private string CirclesSentence =>
         $"I asked for the same thing {this.identicalCallLimit} times and stopped: the run was going "
-            + "in circles, so it ended rather than spend the rest of its turns the same way; nothing "
-            + "was delivered.";
+            + "in circles, so it ended rather than spend the rest of its turns the same way";
 
     private bool IsBudgetExhausted(
         AgentSpend spend,
@@ -103,120 +107,22 @@ public partial class RunManagementService
         return false;
     }
 
-    // An async iterator cannot put a catch clause around a yield — but the failure points are
-    // the awaits, not the yields, so every step of the one loop unwinds through a wrapper that
-    // catches around the await and yields outside it. These are the only copies: the loop that
-    // used to wrap its whole batched body in one try unwound steps its streamed twin did not.
-    private async ValueTask<AgentContext> RecallOrUnwindAsync(AgentContext context)
-    {
-        try
-        {
-            return await this.dataCoordinationService.RecallAsync(context);
-        }
-        catch (Exception)
-        {
-            await UnwindAsync();
-
-            throw;
-        }
-    }
-
-    private async ValueTask<AgentContext> ActOrUnwindAsync(AgentContext context)
-    {
-        try
-        {
-            return await this.directionCoordinationService.ActAsync(context);
-        }
-        catch (Exception)
-        {
-            await UnwindAsync();
-
-            throw;
-        }
-    }
-
-    private async ValueTask<AgentContext> ThoughtOrUnwindAsync(AgentContext context)
-    {
-        try
-        {
-            return await this.decisionCoordinationService.ThinkAsync(context);
-        }
-        catch (Exception)
-        {
-            await UnwindAsync();
-
-            throw;
-        }
-    }
-
-    // Think's streamed protocol faults inside an enumeration, so the wrapper advances the
-    // enumerator inside the catch and yields outside it — the same rule as everywhere else:
-    // a fault in any step of a run that performed effects unwinds before it surfaces.
-    private async IAsyncEnumerable<AgentStreamEvent> UnwoundOnFaultAsync(
-        IDecisionStream decisionStream,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        await using IAsyncEnumerator<AgentStreamEvent> events =
-            decisionStream.GetAsyncEnumerator(cancellationToken);
-
-        while (true)
-        {
-            AgentStreamEvent decisionEvent;
-
-            try
-            {
-                if (await events.MoveNextAsync() is false)
-                {
-                    yield break;
-                }
-
-                decisionEvent = events.Current;
-            }
-            catch (Exception)
-            {
-                await UnwindAsync();
-
-                throw;
-            }
-
-            yield return decisionEvent;
-        }
-    }
-
-    // Screening asks Decision for a verdict, and a model call can fail like any other — so the
-    // streamed loop unwinds through this exactly as it does for Recall and Act above.
-    private async ValueTask<AgentContext> ScreenedOrUnwindAsync(
-        AgentContext context,
-        int observedBefore)
-    {
-        try
-        {
-            return await ScreenedAsync(context, observedBefore);
-        }
-        catch (Exception)
-        {
-            await UnwindAsync();
-
-            throw;
-        }
-    }
-
     // A run that stopped without delivering an answer may have left effects behind. Compensation
     // (SPEC.md §4.9) asks Direction to unwind them, and the caller is told what stood — reporting
     // a run cleanly unwound when it was not is worse than never offering compensation at all.
-    private async ValueTask<string> UnwindAsync()
+    private async ValueTask<Unwinding> UnwindAsync()
     {
         if (this.compensateOnFailure is false)
         {
-            return string.Empty;
+            return Unwinding.None;
         }
 
         IReadOnlyList<CompensationOutcome> outcomes =
-            await this.directionCoordinationService.CompensateRunAsync();
+            await this.directionCoordinationService.CompensateRunAsync() ?? [];
 
         if (outcomes.Count is 0)
         {
-            return string.Empty;
+            return Unwinding.None;
         }
 
         int undoneCount = outcomes.Count(outcome => outcome.Undone);
@@ -227,8 +133,8 @@ public partial class RunManagementService
 
         await this.loggingBroker.LogOutcomeAsync($"compensated: {report}");
 
-        return standing.Length is 0
-            ? report
-            : $"{report} {string.Join(" ", standing)}";
+        return new Unwinding(
+            standing.Length is 0 ? report : $"{report} {string.Join(" ", standing)}",
+            outcomes);
     }
 }
