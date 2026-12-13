@@ -583,7 +583,16 @@
          fed into the observations, signalled NonDecision on the stream, never judged and never
          returned; a content_filter generation is a refusal. SPEC 1.21. New members of shipped
          GenerationResult and AgentContext and a new signal kind: segment 1 advances, 2/3/4 reset. -->
-    <Version>7.0.0.0</Version>
+    <!-- 8.0.0.0 "A Stopped Run Says What It Did": a run wrote a 25,943-character page to disk,
+         the provider then answered "model not available" three times, and the run ended failed
+         and empty with the page sitting there unannounced. A fault after a performed change now
+         ends as a stop, Failed with the fault's category and code, whose message ends with what
+         was done, read from the record of performed effects: tool and scope, never arguments or
+         output, only what stands after compensation. Every stop after a change says it: budget,
+         turn cap, circles, cancellation. The stop's Status event carries the failure record so
+         an exposer ends the stream with the Error frame. SPEC 1.22. New member Failure of
+         shipped AgentStreamEvent: segment 1 advances, 2/3/4 reset. -->
+    <Version>8.0.0.0</Version>
 
     <Authors>Hassan Habib</Authors>
     <Company>Hassan Habib</Company>

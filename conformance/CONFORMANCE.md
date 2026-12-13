@@ -3,7 +3,7 @@
 A **language-neutral** set of behavioral test vectors that any Standard-Agents
 implementation runs to self-certify against
 [`SPEC.md`](https://github.com/hassanhabib/The-Standard-Agent-Specs/blob/main/SPEC.md).
-Ninety-eight vectors, four readiness profiles, every vector proven able to fail.
+One hundred vectors, four readiness profiles, every vector proven able to fail.
 
 The vectors are the executable half of the specification. Prose can be read two ways; a vector
 cannot, which is why "conformant" here means *this suite passes* rather than *we believe we
@@ -60,6 +60,7 @@ capability it configures did not exist, which is why the early vectors still des
 | `principal`, `deniedForPrincipal` | who is acting, and what a policy refuses them |
 | `screenToolOutput` | screen untrusted tool results through the Gate |
 | `cancelBeforeStart`, `transientFailures`, `retries`, `budgetMaxWallClockSeconds` | resilience and budget |
+| `generatorFaultsWhenExhausted` | the Brain fails every call once its scripted replies are spent: a provider that went away after the first act (§4.10) |
 | `fallbackReply`, `failuresBeforeOpen` | the circuit breaker's alternative |
 | `knowledge`, `knowledgeMaxResults` | real files in a real folder, so ranking is exercised |
 | `memories` | what the run recalls — also the seam a poisoned memory rides in on |
@@ -243,6 +244,8 @@ the deterministic core of the Standard.
 | `a-held-act-signals-approval-required` | An act held for a person is `ApprovalRequired`, naming the act; waiting is not consent, so it never starts (§4.9, §4.14.2) |
 | `a-budget-stop-signals-budget-exceeded` | A budget stop says which bound stopped it, `BudgetExceeded` with `tokens`; a stop carries no `Response` (§4.10, §4.14.2) |
 | `a-rejected-draft-signals-judge-rejected` | A draft sent back is `JudgeRejected` once per rejection, and an always-rejected run never says `JudgeAccepted` (§4.14.2) |
+| `a-run-that-faults-after-a-change-says-what-it-did` | A fault after a performed change ends as a stop, Failed with `dependency_failed`, whose message ends with what was done from the record: tool and scope, never arguments or output (§3.6, §4.10) |
+| `a-run-out-of-turns-after-a-change-says-what-it-did` | Every stop after a change says what stands: the turn cap reports the one write once, and no longer claims nothing was delivered (§4.10) |
 
 ## Readiness profiles
 

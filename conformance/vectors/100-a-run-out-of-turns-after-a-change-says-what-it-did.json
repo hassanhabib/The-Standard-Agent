@@ -1,0 +1,16 @@
+{
+  "name": "a-run-out-of-turns-after-a-change-says-what-it-did",
+  "description": "SPEC.md 4.10 (v1.22): every stop after a change says what was done, not only the faulted one. A run that wrote a file and then ran out of turns asking for the same write again reports the one write that stands - once, from the record, because the second ask was a replay that performed nothing - and no longer claims that nothing was delivered.",
+  "generatorReplies": ["ACTION: write_file: index.html <html>hello</html>"],
+  "tools": { "write_file": "written" },
+  "toolRisk": { "write_file": "Sensitive" },
+  "toolScopeFirstWord": ["write_file"],
+  "maxTurns": 2,
+  "request": {},
+  "prompt": "make the page",
+  "expect": {
+    "failureCode": "turns_exhausted",
+    "resultContains": "What was done: write_file index.html",
+    "toolRunCount": { "write_file": 1 }
+  }
+}

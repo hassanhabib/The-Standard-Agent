@@ -52,6 +52,7 @@ public sealed record Vector(
     // failure before succeeding, so retry can be certified without a real network.
     bool CancelBeforeStart = false,
     int TransientFailures = 0,
+    bool GeneratorFaultsWhenExhausted = false,
     int Retries = 0,
     int? MaxTurns = null,
 

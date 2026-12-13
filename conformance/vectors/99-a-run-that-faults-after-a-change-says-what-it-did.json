@@ -1,0 +1,18 @@
+{
+  "name": "a-run-that-faults-after-a-change-says-what-it-did",
+  "description": "SPEC.md 4.10 and 3.6 (v1.22): a run that performed a change and then faulted ends as a stop that says what it did, not as a bare error with an empty answer. Watched live: a model wrote a 25,943-character page to disk, the provider then answered 'model not available' three times, and the run ended failed and empty with the page sitting there unannounced. The write happened whatever the fault says. The stop is Failed with the fault's code, and its message ends with what was done, read from the record of performed effects - the tool and the scope it named, never the arguments or the output.",
+  "generatorReplies": ["ACTION: write_file: index.html <html>hello</html>"],
+  "generatorFaultsWhenExhausted": true,
+  "tools": { "write_file": "written" },
+  "toolRisk": { "write_file": "Sensitive" },
+  "toolScopeFirstWord": ["write_file"],
+  "maxTurns": 5,
+  "request": {},
+  "prompt": "make the page",
+  "expect": {
+    "status": "Failed",
+    "failureCode": "dependency_failed",
+    "resultContains": "What was done: write_file index.html",
+    "toolRunCount": { "write_file": 1 }
+  }
+}

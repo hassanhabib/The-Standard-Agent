@@ -21,8 +21,9 @@ public sealed class ScriptedHonoringGeneratorBroker : IGeneratorBroker
 
     public ScriptedHonoringGeneratorBroker(
         IReadOnlyList<string> replies,
-        int transientFailures = 0) =>
-        this.inner = new ScriptedGeneratorBroker(replies, transientFailures);
+        int transientFailures = 0,
+        bool faultsWhenExhausted = false) =>
+        this.inner = new ScriptedGeneratorBroker(replies, transientFailures, faultsWhenExhausted);
 
     public IReadOnlyList<ResolvedInference> Inferences
     {
