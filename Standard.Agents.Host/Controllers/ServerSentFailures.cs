@@ -27,9 +27,33 @@ internal static class ServerSentFailures
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public static string ToErrorFrame(Exception fault)
+    public static string ToErrorFrame(Exception fault) =>
+        ToErrorFrame(FailureOf(fault));
+
+    // A stop that was a fault (SPEC.md §4.10, v1.22) reaches the exposer as a Status event that
+    // carries the failure, not as an exception; the stream still ends with the Error frame a
+    // consumer switches on, built from that record.
+    public static bool EndsTheStream(AgentStreamEvent streamEvent) =>
+        streamEvent.Type is AgentStreamEventType.Status
+            && streamEvent.Failure?.Code is AgentFailureCodes.DependencyFailed
+                or AgentFailureCodes.RunFailed;
+
+    // The failure record as a field of the frame whose event carries it (SPEC.md §3.6, §4.14),
+    // so a consumer reading the Status frame that reports a stop has the code beside the words.
+    public static void AppendFailure(StringBuilder frame, AgentStreamEvent streamEvent)
     {
-        AgentFailure failure = FailureOf(fault);
+        if (streamEvent.Failure is null)
+        {
+            return;
+        }
+
+        frame.Append("failure: ")
+            .Append(JsonSerializer.Serialize(streamEvent.Failure, failureOptions))
+            .Append('\n');
+    }
+
+    public static string ToErrorFrame(AgentFailure failure)
+    {
         var frame = new StringBuilder("event: Error\n");
 
         foreach (string messageLine in failure.Message.Split(lineTerminators, StringSplitOptions.None))
