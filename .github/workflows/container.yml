@@ -72,7 +72,7 @@ jobs:
 
     - name: Signing In To The Registry
       if: steps.tags.outputs.push == 'true'
-      uses: docker/login-action@v3
+      uses: docker/login-action@v4
       with:
         registry: ghcr.io
         username: ${{ github.actor }}
