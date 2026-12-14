@@ -23,7 +23,7 @@
     <!-- Bearer-token authentication from configuration (Host:Authentication:Authority and
          Audience): the one scheme most estates already run an issuer for. One line per target,
          because the handler must match the ASP.NET Core runtime it runs on (F-10). -->
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.31" Condition="'$(TargetFramework)' == 'net8.0'" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.32" Condition="'$(TargetFramework)' == 'net8.0'" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.11" Condition="'$(TargetFramework)' == 'net10.0'" />
     <!-- Microsoft.IdentityModel.Tokens 8.19.2 pulls Microsoft.Bcl.Cryptography 10.0.2, which carries
          a known high-severity advisory (GHSA-jhxf-6qff-p2jg) and fails the build as NU1903. Pinned
