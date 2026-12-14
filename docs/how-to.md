@@ -1304,7 +1304,7 @@ a decision carries an `AgentSignal` beside its prose (SPEC.md §4.14.2):
 case AgentStreamEventType.Status when streamEvent.Signal is AgentSignal signal:
     // signal.Kind     — Recalled, GateAccepted, GateRefused, Redacted, JudgeAccepted,
     //                   JudgeRejected, ContractRejected, ToolsOffered, ToolDenied,
-    //                   ApprovalRequired, ToolStarted, ToolCompleted, BudgetExceeded
+    //                   NonDecision, ApprovalRequired, ToolStarted, ToolCompleted, BudgetExceeded
     // signal.Subjects — what it concerns: "memory", ["calculator", "remember"], "EMAIL", "tokens"
     // signal.CallId   — the model's call id on the tool kinds and approval; null on the text protocol
     // signal.Reason   — on ToolDenied: "policy", "selection" or "perimeter"
@@ -1335,12 +1335,32 @@ switch (outcome.Failure?.Code)
     case AgentFailureCodes.BudgetExhausted:   break; // "I ran out", not "I will not"
     case AgentFailureCodes.TurnsExhausted:    break;
     case AgentFailureCodes.GoingInCircles:    break; // section 12
+    case AgentFailureCodes.DependencyFailed:  break; // a dependency faulted after a change was made
+    case AgentFailureCodes.RunFailed:         break; // anything else faulted after a change was made
 }
 ```
 
 `Failure` is an `AgentFailure` — a category (`Validation`, `DependencyValidation`, `Dependency`,
 `Service`), a code and a message — and it is null on every run that answered. A run that exhausts
 its turns keeps the status it had before and now also carries `turns_exhausted`.
+
+**A stopped run says what it did (SPEC.md §4.10).** A run that wrote a file and then lost its
+model owes the caller two things: that it stopped, and what it did first. Every stop after a
+performed change, whether cancellation, a budget, the turn cap or going in circles, ends its result
+with `What was done: <tool> <scope>; <tool>.`, read from the record of performed effects and never
+from the Brain: each change once, as the tool and the scope it named, never the arguments or the
+output, and after compensation only the changes that still stand. A fault after a change no longer
+throws; it ends as such a stop, `Failed`, with the fault's category, `dependency_failed` for a
+dependency fault and `run_failed` otherwise, and the fault's most specific sentence ahead of what
+was done. The fault is still logged and compensation still runs. A fault before any change throws
+exactly as before. On the stream the same record rides the one `Status` event that reports the stop,
+as `streamEvent.Failure`, with the whole result as its content; no other event carries one.
+
+**A non-decision is never the answer (SPEC.md §6.2).** A final draft with no words and no tool call,
+or one the provider cut off at its output limit before it finished, is not an answer and not a draft
+the Judge can score. It is sent back as a revision with the fact said, the next attempt is told to
+take a smaller step, and its cost is billed to the turn. On the stream it is a `Status` event with the
+`NonDecision` signal. A generation the provider filtered is a refusal, not an empty answer.
 
 **A brain nothing answers at.** A refused connection or an address that resolves to nothing is not
 a fault to take to support; it is an address to check. The run throws its dependency exception

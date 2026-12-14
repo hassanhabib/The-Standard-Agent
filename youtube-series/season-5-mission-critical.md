@@ -63,6 +63,11 @@ It changes control flow, so it does *not* get the utility exemption.
 - A tool that declares no way back is **reported as an effect that stands**, rather than silently
   counted as undone. That honesty is the feature.
 - `CompensationOutcome` — what the caller learns.
+- **A stopped run says what it did.** Crash the Brain *after* the flight is booked and watch the run
+  end `Failed` with `dependency_failed` instead of throwing: the message is the fault's own sentence,
+  then the unwinding report, then `What was done: book_flight …` listing only what still stands.
+  Nothing the person made is ever left unannounced; the same record rides the stop's `Status`
+  event on the stream as `Failure`.
 
 **The gotcha**
 Compensation is not a transaction. There is no rollback and no isolation — you are issuing a second
@@ -93,6 +98,11 @@ outcomes of a single run.
   are re-proposed next turn, and run-once makes a repeat free.
 - Everything after interpretation is identical — Judge, perimeter, budget, ledger. **Adopting native
   calls changes how a choice is read, not what the agent is.**
+- **A non-decision is never the answer.** V1 carries the provider's finish reason. A reply with no
+  words and no call, or one cut off at `max_tokens`, is sent back as a revision that names the fact
+  (`NonDecision` on the stream) and is never judged or returned; a `content_filter` stop is a refusal.
+  Show a tiny `max_tokens` and watch the loop ask for a smaller step rather than hand over half a
+  sentence.
 
 **All three modes — and the documented gap (+3 min)**
 - **Local** — **none**, and this is the second of the framework's only two dashes. Running a model in-process needs an inference runtime; the core is dependency-free by design.

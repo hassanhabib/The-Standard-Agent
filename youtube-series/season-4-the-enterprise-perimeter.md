@@ -259,8 +259,13 @@ question.**
 - Exhaustion is reported **distinguishably**: not a refusal and not an answer. A caller that cannot
   tell *"I will not"* from *"I ran out"* cannot decide whether to retry. It is a code, not a
   sentence to parse: `AgentOutcome.Failure` is an `AgentFailure(Category, Code, Message)`, and
-  `Code` is `budget_exhausted` — beside `cancelled`, `turns_exhausted` and `going_in_circles` (4.5).
-  `Failure` is null on every run that answered. Switch on `AgentFailureCodes` on camera.
+  `Code` is `budget_exhausted` — beside `cancelled`, `turns_exhausted`, `going_in_circles` (4.5),
+  and `dependency_failed` / `run_failed` for a fault that struck after the run had already changed
+  something (5.2). `Failure` is null on every run that answered. Switch on `AgentFailureCodes` on
+  camera.
+- A stop after a change **says what it did**: the result ends with `What was done: <tool> <scope>`,
+  read from the effect record, never from the model. Show the budget stop a run that wrote a file,
+  and read the last line aloud.
 - `.Usage(charactersPerToken:)` / `.UseUsage(broker)` / `.OnUsage(count)` — the counter behind it.
 - **Counting is always on; blocking is not.** An agent given no budget is measured and never stopped.
 - `AgentUsage.IsEstimated` — reported by the provider, or counted locally. Both enforce a bound; only

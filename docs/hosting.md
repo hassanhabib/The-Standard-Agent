@@ -16,7 +16,7 @@ dotnet run --project Standard.Agents.Host
 |---|---|
 | `GET api/home` | Aliveness, nothing else — no security, no dependencies. What a load balancer checks. |
 | `POST api/agents/runs` | `{ "prompt": "..." }` → `{ "result": "...", "status": "Responded" }`. Status travels beside result because only `Responded` makes the result an answer. An empty prompt is `400` before any run starts. |
-| `POST api/agents/streams` | The same run as server-sent events — each event's kind as the SSE event name (`Status`, `Thinking`, `Narration`, `Tool`, `Response`, `Usage`), its content as data, one `data:` line per line of content, which any SSE client joins back with a newline. A `Status` frame that voices a decision also carries a `signal:` field, one line of JSON such as `{"kind":"ToolStarted","subjects":["calculator"],"callId":null,"reason":null}` (SPEC.md §4.14.2); a client that reads only the event name and data ignores it, as the SSE specification requires of an unknown field. Filtering to `Response` events equals what `runs` returns. |
+| `POST api/agents/streams` | The same run as server-sent events — each event's kind as the SSE event name (`Status`, `Thinking`, `Narration`, `Tool`, `Response`, `Usage`), its content as data, one `data:` line per line of content, which any SSE client joins back with a newline. A `Status` frame that voices a decision also carries a `signal:` field, one line of JSON such as `{"kind":"ToolStarted","subjects":["calculator"],"callId":null,"reason":null}` (SPEC.md §4.14.2); a client that reads only the event name and data ignores it, as the SSE specification requires of an unknown field. The one `Status` frame that reports a stop also carries a `failure:` field, the same record `api/V1/agents/runs` returns, and its data is the whole result, what was done included (SPEC.md §4.14); after a `Status` frame whose code is `dependency_failed` or `run_failed` the host writes the `Error` frame built from that record and ends the stream, so a consumer that switches on `Error` sees a faulted stop as it sees a fault (SPEC.md §4.14.3). Filtering to `Response` events equals what `runs` returns. |
 | `POST api/V1/agents/runs` | The whole run: version 1 of the wire carries everything `PromptRequest` carries and answers with everything `AgentOutcome` reports, the pending effect and the failure code included. The enterprise door; see below. |
 | `POST api/V1/agents/streams` | The same V1 request, as server-sent events, framed exactly as `api/agents/streams`. |
 
@@ -104,8 +104,12 @@ can see it, perform it, approve it, or answer it:
 **The failure.** A run that stopped without an answer says why as a code, so a caller across
 HTTP decides whether to retry the same way a caller in process does — by switching on `code`,
 never by reading the sentence (how-to.md §13). The codes are `cancelled`, `budget_exhausted`,
-`turns_exhausted` and `going_in_circles`; `failure` is `null` on every run that answered, asked,
-refused or is waiting, so a caller that never reads it sees the response it always saw:
+`turns_exhausted`, `going_in_circles`, and, for a fault after the run had already changed
+something, `dependency_failed` or `run_failed` (SPEC.md §4.10); `failure` is `null` on every run
+that answered, asked, refused or is waiting, so a caller that never reads it sees the response it
+always saw. When the run had performed a change before it stopped, `result` ends with
+`What was done: <tool> <scope>; <tool>.`, read from the record of performed effects, so the
+person is never told nothing about a page that is on disk:
 
 ```json
 {

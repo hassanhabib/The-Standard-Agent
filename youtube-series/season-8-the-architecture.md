@@ -156,7 +156,10 @@ rather than treating it as something the count implies.
   whole taxonomy in one stack.
 - The same honesty on the outcome side: a run that *stops* rather than *throws* carries an
   `AgentFailure` with the same four categories and a stable code (`cancelled`, `budget_exhausted`,
-  `turns_exhausted`, `going_in_circles`), so a caller never parses a sentence to decide a retry.
+  `turns_exhausted`, `going_in_circles`, `dependency_failed`, `run_failed`), so a caller never
+  parses a sentence to decide a retry. The last two are the taxonomy meeting the outcome side: a
+  fault that strikes after the run has changed the world is reported as a stop that says what was
+  done, not thrown over the top of it.
 
 **The gotcha**
 The whole point of foundations, restated with evidence: a full disk in the effect ledger arrived as a
