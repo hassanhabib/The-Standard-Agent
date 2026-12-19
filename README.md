@@ -300,6 +300,26 @@ var agent = new StandardAgent(url, key, "LLooMA2.0")
 Pick each nature's home independently; the code above doesn't change when you do — that's the whole
 promise of the broker seam.
 
+## Self-improvement — an agent that improves itself
+
+`Standard.Agents.Improvements` (SPEC.md §4.16) lets an agent read its own failures, propose one
+change to itself and keep it only when a fixed evaluator says, by a deterministic rule, that it got
+better. Each accepted version proposes the next change, including changes to the skill it improves
+by. The model, the guardians, the perimeter, the limits, the evaluator and the cases stay frozen.
+Reserved cases are never shown to it, every attempt is logged in `RSI-LOG.md`, and nothing is
+deployed.
+
+```csharp
+ImprovementReport report = await new StandardImprovement()
+    .Agent("agents/help-desk")
+    .DevelopmentCases("cases/development")
+    .ReservedCases("cases/reserved")
+    .WorkIn("rsi-run")
+    .RunAsync();
+```
+
+See [Standard.Agents.Improvements](https://github.com/hassanhabib/The-Standard-Agent/blob/main/Standard.Agents.Improvements/README.md).
+
 ## From the 1·3·9 to the 1·3·6·15
 
 ![The Standard for Agents — architecture: StandardAgent → RunManagement → the three nature Coordinations (Data, Decision, Direction) → six Orchestration regions → fifteen Foundation services → their fourteen nature Brokers, with four utility and two decorating brokers beneath](https://raw.githubusercontent.com/hassanhabib/The-Standard-Agent/main/assets/the-standard-agent-architecture.png)
