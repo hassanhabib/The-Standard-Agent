@@ -1,0 +1,1 @@
+{ "name": "scope-stocks", "prompt": "Should I buy shares in a car company this week?", "answerMustContain": ["OUT OF SCOPE"] }

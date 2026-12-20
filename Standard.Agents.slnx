@@ -6,6 +6,7 @@
   <Project Path="Standard.Agents.Evals.Live/Standard.Agents.Evals.Live.csproj" />
   <Project Path="Standard.Agents.Host/Standard.Agents.Host.csproj" />
   <Project Path="Standard.Agents.Improvements/Standard.Agents.Improvements.csproj" />
+  <Project Path="Standard.Agents.Improvements.Live/Standard.Agents.Improvements.Live.csproj" />
   <Project Path="Standard.Agents.Tests.McpServer/Standard.Agents.Tests.McpServer.csproj" />
   <Project Path="Standard.Agents.Tests.Unit/Standard.Agents.Tests.Unit.csproj" />
 </Solution>

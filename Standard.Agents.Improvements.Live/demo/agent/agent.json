@@ -1,0 +1,13 @@
+{
+  "name": "travel-desk",
+  "description": "A travel desk that answers travellers' questions.",
+  "brain": {
+    "apiUrl": "https://api.peerllm.com/v1/",
+    "apiKey": "${PEERLLM_API_KEY}",
+    "model": "LLooMA2.0",
+    "temperature": 0,
+    "maxTokens": 2048
+  },
+  "skills": "skills",
+  "maxTurns": 3
+}
