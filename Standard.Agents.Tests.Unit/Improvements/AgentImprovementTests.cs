@@ -9,6 +9,7 @@ using Standard.Agents.Improvements.Models.Attempts;
 using Standard.Agents.Improvements.Models.Cases;
 using Standard.Agents.Improvements.Models.Improvements;
 using Standard.Agents.Improvements.Models.Versions;
+using Standard.Agents.Models.Clients.Agents;
 using Xunit;
 
 namespace Standard.Agents.Tests.Unit.Improvements;
@@ -75,5 +76,33 @@ public class AgentImprovementTests
         report.Versions[^1].Files["skills/refunds.md"].Should().Contain("30 days");
         report.Versions[^1].Files.Should().ContainKey("improver/improve.md");
         report.StopReason.Should().Be(ImprovementStopReason.MaxVersionReached);
+    }
+
+    [Fact]
+    public async Task ShouldAdoptAVersionFolderReadingItsFilesFromThatFolderAsync()
+    {
+        // given
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "V2");
+        Directory.CreateDirectory(Path.Combine(folder, "skills"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "agent.json"), Document);
+
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "skills", "refunds.md"),
+            "---\nname: refunds\ndescription: Refund rules.\n---\nThe refund window is 30 days.");
+
+        try
+        {
+            // when
+            AgentOutcome outcome = await StandardImprovement.Adopt(folder)
+                .OnBrain(Brain)
+                .RunAsync("How long do I have to return an item?");
+
+            // then
+            outcome.Result.Should().Contain("30 days");
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(folder)!, recursive: true);
+        }
     }
 }

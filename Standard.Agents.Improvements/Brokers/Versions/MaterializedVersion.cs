@@ -51,6 +51,16 @@ internal sealed class MaterializedVersion : IDisposable
         return new MaterializedVersion(root, document.ToJsonString());
     }
 
+    // The version's document with every path that names one of its files made absolute under
+    // root, for a version whose files already sit in root (a version folder on disk).
+    public static string ResolveIn(ImprovementVersion version, string root)
+    {
+        JsonObject document = JsonNode.Parse(version.Document)!.AsObject();
+        Resolve(document, root, version.Files.Keys.ToArray());
+
+        return document.ToJsonString();
+    }
+
     public void Dispose()
     {
         try

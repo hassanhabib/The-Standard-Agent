@@ -13,6 +13,7 @@ using Standard.Agents.Brokers.Loggings;
 using Standard.Agents.Brokers.Times;
 using Standard.Agents.Improvements.Brokers.Evaluations;
 using Standard.Agents.Improvements.Brokers.ExperimentLogs;
+using Standard.Agents.Improvements.Brokers.Versions;
 using Standard.Agents.Improvements.Brokers.Proposals;
 using Standard.Agents.Improvements.Brokers.RequiredTests;
 using Standard.Agents.Improvements.Brokers.Snapshots;
@@ -298,6 +299,19 @@ public sealed class StandardImprovement
         }
 
         return new ImprovementVersion("V1", Parent: null, document, files);
+    }
+
+    /// <summary>
+    /// Composes the agent a version folder holds, such as <c>rsi-run/versions/V2</c>: every path
+    /// its document names among the version's files is read from that folder, whatever the
+    /// current directory. Adopting a version is the host's act; nothing is deployed for it.
+    /// Keep chaining host code (the brain's key, tools) after it.
+    /// </summary>
+    public static StandardAgent Adopt(string folder)
+    {
+        string root = Path.GetFullPath(folder);
+
+        return StandardAgent.FromJson(MaterializedVersion.ResolveIn(LoadVersion(root), root));
     }
 
     /// <summary>Reads every case document in a folder: one case, or an array of them, per file.</summary>

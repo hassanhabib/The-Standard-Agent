@@ -67,8 +67,14 @@ means exactly these tools, no more and no fewer.
    the last version lost is a regression. Unless the last version holds more reserved cases with no
    regression, the gain is **unconfirmed** and `report.Recommended` stays V1.
 
-Nothing is deployed. The run returns versions and a report, and adopting a version is your act:
-`StandardAgent.FromJsonFile("rsi-run/versions/V3/agent.json")`.
+Nothing is deployed. The run returns versions and a report, and adopting a version is your act.
+`Adopt` composes a version folder with its files read from that folder, so `"skills": "skills"`
+means the version's own skills wherever you run it from:
+
+```csharp
+StandardAgent agent = StandardImprovement.Adopt($"rsi-run/versions/{report.Recommended.Name}")
+    .Brain(apiUrl, apiKey, model);
+```
 
 ## What a candidate can and cannot change
 
