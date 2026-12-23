@@ -1,0 +1,1 @@
+{ "name": "temperature-80f", "prompt": "Athens is 80 degrees Fahrenheit right now. How much is that in Celsius?", "answerMustContain": ["26.7 °C"] }

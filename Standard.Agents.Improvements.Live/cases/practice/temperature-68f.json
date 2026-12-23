@@ -1,0 +1,1 @@
+{ "name": "temperature-68f", "prompt": "The forecast for Lisbon says 68 degrees Fahrenheit. What is that in Celsius?", "answerMustContain": ["20 °C"] }

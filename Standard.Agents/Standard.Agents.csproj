@@ -592,7 +592,12 @@
          turn cap, circles, cancellation. The stop's Status event carries the failure record so
          an exposer ends the stream with the Error frame. SPEC 1.22. New member Failure of
          shipped AgentStreamEvent: segment 1 advances, 2/3/4 reset. -->
-    <Version>8.0.0.0</Version>
+    <!-- 8.1.0.0 "An Agent Improves Itself": Standard.Agents.Improvements ships beside this
+         package and gives every agent Practice, Exam and RecursiveImproveAsync. This package
+         gains only an internal seam for it (the skill folders an agent reads, running it on
+         other folders without its memory, a brain-only sibling), so no shipped member changed:
+         segment 2 advances, 3/4 reset. SPEC 1.23. -->
+    <Version>8.1.0.0</Version>
 
     <Authors>Hassan Habib</Authors>
     <Company>Hassan Habib</Company>
@@ -642,6 +647,12 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.13" />
     <PackageReference Include="RESTFulSense" Version="3.2.0" />
     <PackageReference Include="Xeption" Version="2.9.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Self-improvement (SPEC.md §4.16) reads and swaps an agent's skill folders and borrows
+         its brain through an internal seam, so the public surface does not grow for it. -->
+    <InternalsVisibleTo Include="Standard.Agents.Improvements" />
   </ItemGroup>
 
   <ItemGroup>

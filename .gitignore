@@ -17,6 +17,8 @@ appsettings.*.local.json
 ## committed shape is agent.example.json, without secrets; the real one stays local.
 agent.json
 agent.*.local.json
+## A live self-improvement run's work folder: versions, RSI-LOG.md, RSI-REPORT.md.
+rsi-run/
 
 ## IDE / OS
 .vs/

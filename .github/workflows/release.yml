@@ -96,6 +96,14 @@ jobs:
         --configuration Release
         --output ${{ github.workspace }}/artifacts
 
+    # Self-improvement ships beside the agent, on the same version, so one tag releases both.
+    - name: Packing Self-Improvement Package
+      run: >
+        dotnet pack Standard.Agents.Improvements/Standard.Agents.Improvements.csproj
+        --no-build
+        --configuration Release
+        --output ${{ github.workspace }}/artifacts
+
     # The packed artifact must carry the version the tag names. Packing an unbumped project
     # produced a package NuGet already had, which --skip-duplicate then hid as a success.
     - name: Verifying The Packed Version
@@ -104,6 +112,10 @@ jobs:
         ls "${{ github.workspace }}/artifacts"
         if ! ls "${{ github.workspace }}/artifacts" | grep -q "^Standard\.Agents\.${expected}\.nupkg$"; then
           echo "::error::No Standard.Agents.${expected}.nupkg was produced for tag $RELEASE_TAG."
+          exit 1
+        fi
+        if ! ls "${{ github.workspace }}/artifacts" | grep -q "^Standard\.Agents\.Improvements\.${expected}\.nupkg$"; then
+          echo "::error::No Standard.Agents.Improvements.${expected}.nupkg was produced for tag $RELEASE_TAG."
           exit 1
         fi
 

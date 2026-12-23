@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A live self-improvement run: the travel-desk agent improves itself against a real model
+       on PeerLLM. Opt-in and outside the PR gate, because it costs time on someone's network
+       and a live model is not deterministic. The skills and the cases are copied to the build
+       output, where Skills, Practice and Exam read them. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Standard.Agents\Standard.Agents.csproj" />
+    <ProjectReference Include="..\Standard.Agents.Improvements\Standard.Agents.Improvements.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="skills\**\*;cases\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

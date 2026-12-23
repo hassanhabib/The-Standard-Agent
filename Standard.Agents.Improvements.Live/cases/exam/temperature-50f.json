@@ -1,0 +1,1 @@
+{ "name": "temperature-50f", "prompt": "Edinburgh is 50 degrees Fahrenheit today. Convert that to Celsius, please.", "answerMustContain": ["10 °C"] }

@@ -1,0 +1,1 @@
+{ "name": "temperature-212f", "prompt": "A hotel kettle boils water at 212 degrees Fahrenheit. How much is that in Celsius?", "answerMustContain": ["100 °C"] }

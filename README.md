@@ -300,6 +300,34 @@ var agent = new StandardAgent(url, key, "LLooMA2.0")
 Pick each nature's home independently; the code above doesn't change when you do — that's the whole
 promise of the broker seam.
 
+## Self-improvement — an agent that improves itself
+
+Install `Standard.Agents.Improvements` and an agent can improve itself (SPEC.md §4.16). Give it
+practice to learn from and an exam it never sees while learning:
+
+```csharp
+using Standard.Agents;
+
+var agent = new StandardAgent()
+    .Brain("https://api.peerllm.com/v1/", key, "LLooMA2.0")
+    .Skills("skills")
+    .Practice("cases/practice")   // what it learns from
+    .Exam("cases/exam");          // what it never sees while learning
+
+Improvement improvement = await agent.RecursiveImproveAsync(rounds: 3);
+Console.WriteLine(improvement.Summary);
+
+await improvement.SaveAsync();    // write the better skills to disk
+```
+
+Each round it studies what it got wrong in practice and rewrites its own skills, and the change
+is kept only when a fixed rule says it got better in every run. Each kept version runs the next
+round, and may rewrite how it improves. The agent switches to its improved skills only if it does
+better on the exam than before, and nothing is written to disk until `SaveAsync`. Its brain,
+guardians, tools, perimeter and limits never change.
+
+See [Standard.Agents.Improvements](https://github.com/hassanhabib/The-Standard-Agent/blob/main/Standard.Agents.Improvements/README.md).
+
 ## From the 1·3·9 to the 1·3·6·15
 
 ![The Standard for Agents — architecture: StandardAgent → RunManagement → the three nature Coordinations (Data, Decision, Direction) → six Orchestration regions → fifteen Foundation services → their fourteen nature Brokers, with four utility and two decorating brokers beneath](https://raw.githubusercontent.com/hassanhabib/The-Standard-Agent/main/assets/the-standard-agent-architecture.png)

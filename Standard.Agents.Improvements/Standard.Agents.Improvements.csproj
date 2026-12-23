@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- The same two targets as Standard.Agents, proven by the same suite. -->
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>Standard.Agents.Improvements</PackageId>
+    <Version>8.1.0.0</Version>
+    <Authors>Hassan Habib</Authors>
+    <Title>The Standard for Agents: Self-Improvement</Title>
+    <Description>
+      An agent that improves itself (SPEC.md §4.16): give a Standard.Agents agent practice and an
+      exam, and agent.RecursiveImproveAsync(rounds) has it study its practice failures, rewrite
+      its own skills, and keep a change only when a fixed rule says it got better. Each kept
+      version runs the next round, and may change how it improves. The agent switches to its
+      improved skills only after doing better on an exam it never saw, and nothing is written to
+      disk until SaveAsync. Its brain, guardians, tools, perimeter and limits never change.
+    </Description>
+    <PackageIcon>the-standard-agent-icon.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+    <PackageProjectUrl>https://github.com/hassanhabib/The-Standard-Agent</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/hassanhabib/The-Standard-Agent</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>agent;ai;llm;the-standard;tri-nature;standard-agents;self-improvement</PackageTags>
+    <Copyright>Copyright (c) Hassan Habib. All rights reserved.</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Prompts\improve.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Standard.Agents\Standard.Agents.csproj" />
+    <PackageReference Include="Xeption" Version="2.9.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\assets\the-standard-agent-icon.png" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="..\LICENSE.txt" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,1 @@
+{ "name": "temperature-86f", "prompt": "It will be 86 degrees Fahrenheit in Seville tomorrow. What is that in Celsius?", "answerMustContain": ["30 °C"] }
