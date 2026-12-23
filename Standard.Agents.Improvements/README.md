@@ -13,7 +13,45 @@ version, so a version can change how the next one improves. That is what makes i
 dotnet add package Standard.Agents.Improvements
 ```
 
-## Run it
+## An agent that improves itself
+
+```csharp
+using Standard.Agents;
+
+var agent = new StandardAgent()
+    .Brain("https://api.peerllm.com/v1/", key, "LLooMA2.0")
+    .Skills("skills")
+    .Practice("cases/practice")   // what it learns from
+    .Exam("cases/exam");          // what it never sees while learning
+
+var before = await agent.RunAsync("What is the capital of Japan?");
+
+Improvement improvement = await agent.RecursiveImproveAsync(rounds: 3);
+Console.WriteLine(improvement.Summary);
+
+var after = await agent.RunAsync("What is the capital of Japan?");
+
+await improvement.SaveAsync();    // write the better skills to disk
+```
+
+`Practice` and `Exam` are folders of case documents, read from the build output like `Skills`, so
+copy them there the same way. Each round the agent studies what it got wrong in practice and
+rewrites its own skills. The change is kept only by the rule below, and each kept version runs the
+next round. At the end it sits the exam. Only if it does better there than before, with nothing it
+used to pass lost, does this same agent switch to its improved skills; otherwise it stays as it
+was. Nothing is written to disk until `SaveAsync`, which writes over the folder `Skills` named
+(or `SaveAsync(folder)` elsewhere, such as the project's own copy).
+
+`improvement.Summary` says what each round changed and why it was kept or not, the exam score
+before and after, and every answer before and after. `improvement.Answers` holds the same answers,
+and `improvement.Report` the whole record. The agent's brain, tools, guardians, perimeter and
+limits are its own and never change; only its folder skills, and the improver skill it carries,
+can be rewritten. An agent whose skills come only from code or a registry has nothing to rewrite,
+and is told so.
+
+## Improve a version folder
+
+The same engine, for an agent kept as a document (`agent.json` and its files):
 
 ```csharp
 using Standard.Agents.Improvements;

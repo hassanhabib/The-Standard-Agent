@@ -3,7 +3,6 @@
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 
-using System.Diagnostics;
 using Standard.Agents.Improvements.Brokers.Versions;
 using Standard.Agents.Improvements.Models.Cases;
 using Standard.Agents.Improvements.Models.Evaluations;
@@ -31,41 +30,7 @@ public sealed class AgentEvaluationBroker : IEvaluationBroker
     {
         using var materialized = MaterializedVersion.Create(version);
         StandardAgent agent = this.compose(StandardAgent.FromJson(materialized.Document));
-        var stopwatch = Stopwatch.StartNew();
-        AgentRunStream stream = agent.RunStreamAsync(improvementCase.Prompt, cancellationToken);
-        int tokens = 0;
-        int failedCalls = 0;
-        List<string> toolCalls = [];
 
-        await foreach (AgentStreamEvent streamEvent in stream.WithCancellation(cancellationToken))
-        {
-            if (streamEvent.Usage is not null)
-            {
-                tokens = streamEvent.Usage.TotalTokens;
-            }
-
-            switch (streamEvent.Signal?.Kind)
-            {
-                case AgentSignalKind.ToolStarted:
-                    toolCalls.AddRange(streamEvent.Signal.Subjects);
-
-                    break;
-
-                case AgentSignalKind.ToolDenied or AgentSignalKind.ApprovalRequired:
-                    failedCalls += Math.Max(1, streamEvent.Signal.Subjects.Count);
-
-                    break;
-            }
-        }
-
-        stopwatch.Stop();
-
-        return new CaseObservation(
-            stream.Outcome.Result,
-            stream.Outcome.Status,
-            stopwatch.Elapsed,
-            tokens,
-            toolCalls,
-            failedCalls);
+        return await AgentObserver.ObserveAsync(agent, improvementCase.Prompt, cancellationToken);
     }
 }

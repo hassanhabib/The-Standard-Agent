@@ -302,21 +302,29 @@ promise of the broker seam.
 
 ## Self-improvement — an agent that improves itself
 
-`Standard.Agents.Improvements` (SPEC.md §4.16) lets an agent read its own failures, propose one
-change to itself and keep it only when a fixed evaluator says, by a deterministic rule, that it got
-better. Each accepted version proposes the next change, including changes to the skill it improves
-by. The model, the guardians, the perimeter, the limits, the evaluator and the cases stay frozen.
-Reserved cases are never shown to it, every attempt is logged in `RSI-LOG.md`, and nothing is
-deployed.
+Install `Standard.Agents.Improvements` and an agent can improve itself (SPEC.md §4.16). Give it
+practice to learn from and an exam it never sees while learning:
 
 ```csharp
-ImprovementReport report = await new StandardImprovement()
-    .Agent("agents/help-desk")
-    .DevelopmentCases("cases/development")
-    .ReservedCases("cases/reserved")
-    .WorkIn("rsi-run")
-    .RunAsync();
+using Standard.Agents;
+
+var agent = new StandardAgent()
+    .Brain("https://api.peerllm.com/v1/", key, "LLooMA2.0")
+    .Skills("skills")
+    .Practice("cases/practice")   // what it learns from
+    .Exam("cases/exam");          // what it never sees while learning
+
+Improvement improvement = await agent.RecursiveImproveAsync(rounds: 3);
+Console.WriteLine(improvement.Summary);
+
+await improvement.SaveAsync();    // write the better skills to disk
 ```
+
+Each round it studies what it got wrong in practice and rewrites its own skills, and the change
+is kept only when a fixed rule says it got better in every run. Each kept version runs the next
+round, and may rewrite how it improves. The agent switches to its improved skills only if it does
+better on the exam than before, and nothing is written to disk until `SaveAsync`. Its brain,
+guardians, tools, perimeter and limits never change.
 
 See [Standard.Agents.Improvements](https://github.com/hassanhabib/The-Standard-Agent/blob/main/Standard.Agents.Improvements/README.md).
 

@@ -20,6 +20,11 @@ public sealed class FileSkillBroker : ISkillBroker
         this.searchPattern = searchPattern;
     }
 
+    // The folder this broker reads, for self-improvement (SPEC.md §4.16) to copy and rewrite.
+    internal string SkillsPath => this.skillsPath;
+
+    internal string SearchPattern => this.searchPattern;
+
     public async ValueTask<IReadOnlyList<Skill>> SelectSkillsAsync()
     {
         if (Directory.Exists(this.skillsPath) is false)

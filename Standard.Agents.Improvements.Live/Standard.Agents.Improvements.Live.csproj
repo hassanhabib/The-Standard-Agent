@@ -2,7 +2,8 @@
 
   <!-- A live self-improvement run: the travel-desk agent improves itself against a real model
        on PeerLLM. Opt-in and outside the PR gate, because it costs time on someone's network
-       and a live model is not deterministic. -->
+       and a live model is not deterministic. The skills and the cases are copied to the build
+       output, where Skills, Practice and Exam read them. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -16,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="demo\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="skills\**\*;cases\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,1 @@
+{ "name": "temperature-75f", "prompt": "Rome will be 75 degrees Fahrenheit this afternoon. What is that in Celsius?", "answerMustContain": ["23.9 °C"] }

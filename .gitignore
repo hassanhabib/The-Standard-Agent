@@ -17,8 +17,6 @@ appsettings.*.local.json
 ## committed shape is agent.example.json, without secrets; the real one stays local.
 agent.json
 agent.*.local.json
-## The live self-improvement demo's V1 names its key as ${PEERLLM_API_KEY} and carries none.
-!Standard.Agents.Improvements.Live/demo/agent/agent.json
 ## A live self-improvement run's work folder: versions, RSI-LOG.md, RSI-REPORT.md.
 rsi-run/
 
