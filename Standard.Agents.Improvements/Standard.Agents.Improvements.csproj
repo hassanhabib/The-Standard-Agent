@@ -12,16 +12,16 @@
 
   <PropertyGroup>
     <PackageId>Standard.Agents.Improvements</PackageId>
-    <Version>1.0.0.0</Version>
+    <Version>8.1.0.0</Version>
     <Authors>Hassan Habib</Authors>
     <Title>The Standard for Agents: Self-Improvement</Title>
     <Description>
-      Recursive self-improvement for agents built on Standard.Agents (SPEC.md §4.16). An agent
-      reads the evidence of its own failures, proposes one change to itself, and a fixed
-      evaluator accepts the change only by a deterministic rule. Each accepted version proposes
-      the next change, including changes to how it improves. The model, the guardians, the
-      perimeter, the limits, the evaluator and the cases stay out of its reach, reserved cases
-      decide the final comparison alone, every attempt is logged, and nothing is deployed.
+      An agent that improves itself (SPEC.md §4.16): give a Standard.Agents agent practice and an
+      exam, and agent.RecursiveImproveAsync(rounds) has it study its practice failures, rewrite
+      its own skills, and keep a change only when a fixed rule says it got better. Each kept
+      version runs the next round, and may change how it improves. The agent switches to its
+      improved skills only after doing better on an exam it never saw, and nothing is written to
+      disk until SaveAsync. Its brain, guardians, tools, perimeter and limits never change.
     </Description>
     <PackageIcon>the-standard-agent-icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
