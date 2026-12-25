@@ -96,8 +96,10 @@ public sealed class ProcessSandboxBroker : ISandboxBroker
             {
                 Directory.Delete(folder, recursive: true);
             }
-            catch (IOException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
+                // Windows holds the program for a moment after its process ends; the temp cleaner
+                // has it then.
             }
         }
     }
@@ -209,6 +211,7 @@ public sealed class ProcessSandboxBroker : ISandboxBroker
         try
         {
             process.Kill(entireProcessTree: true);
+            process.WaitForExit(2_000);
         }
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
         {

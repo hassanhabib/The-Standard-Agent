@@ -49,6 +49,60 @@ limits are its own and never change; only its folder skills, and the improver sk
 can be rewritten. An agent whose skills come only from code or a registry has nothing to rewrite,
 and is told so.
 
+## An agent that rewrites its data, its code and its brain
+
+Give the agent more of itself, and it may rewrite that too
+([SPEC.md §4.17](https://github.com/hassanhabib/The-Standard-Agent-Specs/blob/main/SPEC.md)):
+
+```csharp
+var agent = new StandardAgent()
+    .Brain("https://api.peerllm.com/v1/", key, "Qwen3-14B-Q4_K_M", maxTokens: 4000)
+    .Skills("skills")                 // data: what it was taught
+    .Data("data")                     // data: the tables its code reads
+    .Code("code")                     // its own C# source
+    .Brains("Qwen3.8-27B-UD-Q4_K_M")  // the models it may swap its brain for
+    .Practice("cases/practice")
+    .Exam("cases/exam");
+
+Improvement improvement =
+    await agent.RecursiveImproveAsync(Nature.Data, Nature.Code, Nature.Brain);
+
+agent.Revert();                       // back to the version before, all of it
+```
+
+A round opens the natures you name; `RecursiveImproveAsync(rounds: 3)` opens everything the agent was
+given, every round. A version is all of it together, so a rollback is too.
+
+**Its own code** is a folder of C# files. Each tool is a class:
+
+```csharp
+public static class Currency
+{
+    public const string Description = "Changes US dollars into euros. Input: the amount.";
+
+    public static string Run(string input) =>
+        (decimal.Parse(input) * decimal.Parse(Data.Read("rate.txt"))).ToString("0.00");
+}
+```
+
+That code never runs in your process. It is compiled, every name in it is checked against a list of
+what it may touch (text, numbers, time, collections), and each call runs in a process of its own with
+an empty environment, 128 MB of heap and ten seconds. On Linux, where the system allows it, that
+process has no network either; `ProcessSandboxBroker.NetworkIsolated` says whether it does. Elsewhere
+the list alone keeps it off the network and the disk. Exclude the folder from your own build and copy
+it to the output, as `Standard.Agents.Natures.Live` does. A program published as a single file cannot
+compile it.
+
+**Its brain** is chosen from the models you list, on the endpoint and key `Brain` already uses. The
+one it swaps to also proposes its next change. The guardians keep their own models.
+
+**What judges it stays out of reach**: the cases, the rule, the guardians, your tools, the perimeter
+and the limits. `OnStep` tells you each case, change, promotion and rollback as it happens, and
+`Versions("versions")` keeps every version on disk. `SaveAsync()` writes the skills, the code and the
+data over the folders you gave; read the code before you do. It does not change your `Brain(...)`
+line: `improvement.Model` says which model the improved version runs. `SaveAsync(folder)` writes the
+skills alone.
+
 ## Improve a version folder
 
 The same engine, for an agent kept as a document (`agent.json` and its files):

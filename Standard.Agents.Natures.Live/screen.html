@@ -117,7 +117,7 @@ function track(s){
     const here=x(i),top=!c.lost,cy=top?y:low;
     if(i){const px=x(lastKept);
       out+=c.lost
-        ?`<path d="M${px} ${y+34}C${px} ${low-40} ${here-90} ${low} ${here-34} ${low}" fill="none" stroke="var(--bad)" stroke-width="4"/><path d="M${here} ${low-34}C${here} ${y+50} ${here-30} ${y+6} ${px+42} ${y+6}" fill="none" stroke="var(--bad)" stroke-width="3" stroke-dasharray="3 8"/>`
+        ?`<path d="M${px+26} ${y+24}C${px+120} ${y+90} ${here-120} ${low} ${here-36} ${low}" fill="none" stroke="var(--bad)" stroke-width="4"/><path d="M${here+30} ${low-22}C${here+90} ${y+20} ${here-20} ${y-6} ${px+42} ${y-4}" fill="none" stroke="var(--bad)" stroke-width="3" stroke-dasharray="3 8"/>`
         :`<path d="M${px+34} ${y}H${here-34}" stroke="${c.kept?colour(c.nature):'var(--dim)'}" stroke-width="${c.kept?8:4}" ${c.kept?'':'stroke-dasharray="6 8"'}/>`}
     const r=score(c.runs),on=c===current(s),fill=c.base?'var(--ink)':c.lost?'var(--deck)':c.kept?colour(c.nature):'var(--bg)',ring=c.base?'var(--ink)':c.lost?'var(--bad)':colour(c.nature);
     out+=`<g class="node" data-i="${i}" tabindex="0" role="button" aria-label="Show ${c.base?'V1':esc(c.version+' '+c.nature)}">
