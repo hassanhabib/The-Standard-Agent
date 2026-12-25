@@ -19,7 +19,7 @@ public partial class SnapshotService : ISnapshotService
 {
     // Entries whose value names a file or a folder: a candidate that points one outside the
     // version would read files no version carries.
-    private static readonly string[] pathEntries = ["skills", "knowledge", "consumption"];
+    private static readonly string[] pathEntries = ["skills", "knowledge", "consumption", "code", "data"];
 
     private readonly ISnapshotBroker snapshotBroker;
     private readonly ILoggingBroker loggingBroker;
@@ -95,6 +95,7 @@ public partial class SnapshotService : ISnapshotService
             }
 
             ValidatePathEntries(document, files);
+            ValidateModel(document);
 
             var candidate = new ImprovementVersion(name, parent.Name, document.ToJsonString(), files);
             ValidateCandidateDiffers(parent, candidate);

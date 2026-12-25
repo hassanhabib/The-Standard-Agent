@@ -31,14 +31,15 @@ public sealed class AgentProposalBroker : IProposalBroker
     };
 
     private readonly Func<StandardAgent, StandardAgent> compose;
-    private readonly Func<StandardAgent>? brainSource;
+    private readonly Func<string?, StandardAgent>? brainSource;
 
     public AgentProposalBroker(Func<StandardAgent, StandardAgent>? compose = null) =>
         this.compose = compose ?? (agent => agent);
 
     // An improver that thinks with an agent's brain rather than a document's: an agent composed in
-    // code that improves itself carries its brain in code too.
-    internal AgentProposalBroker(Func<StandardAgent> brainSource)
+    // code that improves itself carries its brain in code too. It is asked for the brain the
+    // improving version runs, when a version may choose one (§4.17).
+    internal AgentProposalBroker(Func<string?, StandardAgent> brainSource)
     {
         this.compose = agent => agent;
         this.brainSource = brainSource;
@@ -64,7 +65,7 @@ public sealed class AgentProposalBroker : IProposalBroker
 
         StandardAgent improver = this.brainSource is null
             ? this.compose(StandardAgent.FromJson(materialized.Document))
-            : this.brainSource().Skills(Path.Combine(materialized.Root, ImproverFolder));
+            : this.brainSource(SelfVersion.Model(request.Improver)).Skills(Path.Combine(materialized.Root, ImproverFolder));
         string prompt = JsonSerializer.Serialize(ProposalPrompt.From(request), jsonOptions);
         AgentRunStream stream = improver.RunStreamAsync(prompt, cancellationToken);
         int tokens = 0;
@@ -120,7 +121,8 @@ public sealed class AgentProposalBroker : IProposalBroker
         object Parent,
         IEnumerable<object> Log,
         IEnumerable<CaseEvidence> Evidence,
-        IReadOnlyList<string> MutableEntries)
+        IReadOnlyList<string> MutableEntries,
+        string ThisRound)
     {
         public static ProposalPrompt From(ProposalRequest request) =>
             new(
@@ -140,6 +142,16 @@ public sealed class AgentProposalBroker : IProposalBroker
                     evidence = record.Evidence
                 }),
                 request.Evidence,
-                request.MutableEntries);
+                request.MutableEntries,
+                Describe(request.MutableEntries));
+
+        // Said last and in words: a model reads a list of entries and then changes something else.
+        private static string Describe(IReadOnlyList<string> entries) =>
+            "This round you may change only: " + string.Join("; ", entries.Select(entry => entry switch
+            {
+                SelfVersion.ModelEntry => "the model entry, set to one of the models listed",
+                SelfVersion.SkillsEntry or SelfVersion.CodeEntry or SelfVersion.DataEntry => $"files under {entry}/",
+                _ => $"the {entry} entry"
+            })) + ".";
     }
 }

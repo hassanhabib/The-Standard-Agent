@@ -21,9 +21,15 @@ namespace Standard.Agents;
 public sealed class Improvement
 {
     private readonly IReadOnlyList<string> ownFolders;
+    private readonly SelfSource source;
 
-    internal Improvement(ImprovementReport report, bool improved, IReadOnlyList<string> ownFolders)
+    internal Improvement(
+        ImprovementReport report,
+        bool improved,
+        IReadOnlyList<string> ownFolders,
+        SelfSource? source = null)
     {
+        this.source = source ?? new SelfSource(null, null, []);
         this.Report = report;
         this.Improved = improved;
         this.ownFolders = ownFolders;
@@ -40,6 +46,12 @@ public sealed class Improvement
     /// <summary>The version the agent runs now: V1 when it kept nothing.</summary>
     public string Version => this.Improved ? this.Report.Versions[^1].Name : this.Report.Versions[0].Name;
 
+    /// <summary>
+    /// The brain that version runs, when the agent was offered a choice of one. Saving writes
+    /// files; a host that wants the next start on this brain names it in <c>.Brain(...)</c>.
+    /// </summary>
+    public string? Model => SelfVersion.Model(this.Improved ? this.Report.Versions[^1] : this.Report.Versions[0]);
+
     /// <summary>Every case, with the answer before and, when it improved, the answer after.</summary>
     public IReadOnlyList<ImprovementAnswer> Answers { get; }
 
@@ -53,12 +65,22 @@ public sealed class Improvement
     public string Log => StandardImprovement.Describe(this.Report);
 
     /// <summary>
-    /// Writes the improved skills over the skill folders the agent was given. Nothing is written
-    /// when it did not improve.
+    /// Writes the improved agent over the folders it was given: its skills, and its own code and
+    /// data when it has them. Nothing is written when it did not improve.
     /// </summary>
-    /// <returns>True when skills were written.</returns>
-    public ValueTask<bool> SaveAsync(CancellationToken cancellationToken = default) =>
-        WriteAsync(this.ownFolders, cancellationToken);
+    /// <returns>True when files were written.</returns>
+    public async ValueTask<bool> SaveAsync(CancellationToken cancellationToken = default)
+    {
+        bool saved = await WriteAsync(this.ownFolders, cancellationToken);
+
+        if (saved)
+        {
+            await WriteOwnAsync(this.source.CodeFolder, SelfVersion.CodeEntry, SelfVersion.Code, "*.cs", cancellationToken);
+            await WriteOwnAsync(this.source.DataFolder, SelfVersion.DataEntry, SelfVersion.Data, "*", cancellationToken);
+        }
+
+        return saved;
+    }
 
     /// <summary>
     /// Writes the improved skills to another folder, such as the project's own skills folder
@@ -72,6 +94,40 @@ public sealed class Improvement
                 : [.. Enumerable.Range(1, this.ownFolders.Count)
                     .Select(number => Path.Combine(Path.GetFullPath(folder), number.ToString(CultureInfo.InvariantCulture)))],
             cancellationToken);
+
+    private async ValueTask WriteOwnAsync(
+        string? folder,
+        string entry,
+        Func<ImprovementVersion, IReadOnlyDictionary<string, string>> read,
+        string pattern,
+        CancellationToken cancellationToken)
+    {
+        if (folder is null)
+        {
+            return;
+        }
+
+        Dictionary<string, string> kept = read(this.Report.Versions[^1]).ToDictionary(
+            file => file.Key.StartsWith(entry + "/", StringComparison.Ordinal) ? file.Key[(entry.Length + 1)..] : file.Key,
+            file => file.Value);
+
+        Directory.CreateDirectory(folder);
+
+        foreach (string stale in Directory.GetFiles(folder, pattern, SearchOption.AllDirectories))
+        {
+            if (kept.ContainsKey(Path.GetRelativePath(folder, stale).Replace('\\', '/')) is false)
+            {
+                File.Delete(stale);
+            }
+        }
+
+        foreach ((string path, string content) in kept)
+        {
+            string target = Path.Combine(folder, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            await File.WriteAllTextAsync(target, content, cancellationToken);
+        }
+    }
 
     private async ValueTask<bool> WriteAsync(IReadOnlyList<string> targets, CancellationToken cancellationToken)
     {

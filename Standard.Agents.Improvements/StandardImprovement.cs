@@ -11,12 +11,14 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Standard.Agents.Brokers.Loggings;
 using Standard.Agents.Brokers.Times;
+using Standard.Agents.Improvements.Brokers.Codes;
 using Standard.Agents.Improvements.Brokers.Evaluations;
 using Standard.Agents.Improvements.Brokers.ExperimentLogs;
 using Standard.Agents.Improvements.Brokers.Versions;
 using Standard.Agents.Improvements.Brokers.Proposals;
 using Standard.Agents.Improvements.Brokers.RequiredTests;
 using Standard.Agents.Improvements.Brokers.Snapshots;
+using Standard.Agents.Improvements.Models.Attempts;
 using Standard.Agents.Improvements.Models.Cases;
 using Standard.Agents.Improvements.Models.Evaluations;
 using Standard.Agents.Improvements.Models.Exceptions;
@@ -25,6 +27,7 @@ using Standard.Agents.Improvements.Models.Proposals;
 using Standard.Agents.Improvements.Models.Versions;
 using Standard.Agents.Improvements.Services.Coordinations.Improvements;
 using Standard.Agents.Improvements.Services.Foundations.Acceptances;
+using Standard.Agents.Improvements.Services.Foundations.Codes;
 using Standard.Agents.Improvements.Services.Foundations.Evaluations;
 using Standard.Agents.Improvements.Services.Foundations.ExperimentLogs;
 using Standard.Agents.Improvements.Services.Foundations.Proposals;
@@ -59,6 +62,10 @@ public sealed class StandardImprovement
     private List<ImprovementCase> reservedCases = [];
     private ImprovementLimits limits = new();
     private IReadOnlyList<string> mutableEntries = VersionSurface.MutableEntries;
+    private IReadOnlyList<IReadOnlyList<string>>? rounds;
+    private Action<AttemptRecord>? onAttempt;
+    private ICodeBroker codeBroker = new RoslynCodeBroker();
+    private IReadOnlyList<string> reservedToolNames = [];
     private Func<StandardAgent, StandardAgent>? compose;
     private Func<StandardAgent, StandardAgent>? composeImprover;
     private IEvaluationBroker? evaluationBroker;
@@ -141,6 +148,37 @@ public sealed class StandardImprovement
     public StandardImprovement Mutable(params string[] entries)
     {
         this.mutableEntries = entries;
+
+        return this;
+    }
+
+    // One round opens one set of entries, the next another (SPEC.md §4.17).
+    internal StandardImprovement Rounds(IReadOnlyList<IReadOnlyList<string>> rounds)
+    {
+        this.rounds = rounds;
+
+        return this;
+    }
+
+    internal StandardImprovement OnAttempt(Action<AttemptRecord> onAttempt)
+    {
+        this.onAttempt = onAttempt;
+
+        return this;
+    }
+
+    // The tool names the host holds, which the agent's own code may not take.
+    internal StandardImprovement ReservedToolNames(IReadOnlyList<string> names)
+    {
+        this.reservedToolNames = names;
+
+        return this;
+    }
+
+    /// <summary>A custom compiler for the agent's own code.</summary>
+    public StandardImprovement UseCompiler(ICodeBroker codeBroker)
+    {
+        this.codeBroker = codeBroker;
 
         return this;
     }
@@ -246,7 +284,9 @@ public sealed class StandardImprovement
                 this.developmentCases,
                 this.reservedCases,
                 this.limits,
-                this.mutableEntries),
+                this.mutableEntries,
+                this.rounds,
+                this.onAttempt),
             cancellationToken);
 
         if (this.workFolder is not null)
@@ -393,7 +433,8 @@ public sealed class StandardImprovement
         identity.Length >= 12 ? identity[..12] : identity;
 
     // A version with no improver files is given the default improver skill, so V1 carries the
-    // strategy it improves by and every later version can change it.
+    // strategy it improves by and every later version can change it. One that carries its own code,
+    // its data or a choice of brains is given the skill that says how to rewrite those.
     private static ImprovementVersion WithImprover(ImprovementVersion version)
     {
         if (version.Files.Keys.Any(path => path.StartsWith(AgentProposalBroker.ImproverFolder + "/", StringComparison.Ordinal)))
@@ -401,8 +442,13 @@ public sealed class StandardImprovement
             return version;
         }
 
-        using Stream stream = Assembly.GetExecutingAssembly()
-            .GetManifestResourceStream("Standard.Agents.Improvements.Prompts.improve.md")!;
+        bool threeNatures = System.Text.Json.Nodes.JsonNode.Parse(version.Document) is System.Text.Json.Nodes.JsonObject document
+            && (document.ContainsKey(SelfVersion.CodeEntry)
+                || document.ContainsKey(SelfVersion.DataEntry)
+                || document.ContainsKey(SelfVersion.ModelsEntry));
+
+        using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(
+            $"Standard.Agents.Improvements.Prompts.{(threeNatures ? "improve-natures" : "improve")}.md")!;
 
         using var reader = new StreamReader(stream);
 
@@ -433,6 +479,7 @@ public sealed class StandardImprovement
                     this.proposalBroker ?? new AgentProposalBroker(this.composeImprover),
                     this.loggingBroker),
                 snapshotService,
+                new CodeService(this.codeBroker, this.loggingBroker, this.reservedToolNames),
                 this.loggingBroker),
             new AssessmentOrchestrationService(
                 new RequiredTestService(this.requiredTestBroker, this.loggingBroker),

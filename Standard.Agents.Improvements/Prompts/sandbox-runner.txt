@@ -1,0 +1,56 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+
+/// <summary>The agent's data files, as text. Its code reads them here and nowhere else.</summary>
+public static class Data
+{
+    private static Dictionary<string, string> files = new(StringComparer.OrdinalIgnoreCase);
+
+    public static IEnumerable<string> Files => files.Keys;
+
+    public static bool Has(string name) => files.ContainsKey(name);
+
+    public static string Read(string name) =>
+        files.TryGetValue(name, out string text)
+            ? text
+            : throw new InvalidOperationException("There is no data file named " + name);
+
+    internal static void Load(Dictionary<string, string> loaded) =>
+        files = new(loaded, StringComparer.OrdinalIgnoreCase);
+}
+
+internal static class SandboxRunner
+{
+    private static int Main()
+    {
+        try
+        {
+            using JsonDocument call = JsonDocument.Parse(Console.In.ReadToEnd());
+            var data = new Dictionary<string, string>();
+
+            foreach (JsonProperty file in call.RootElement.GetProperty("data").EnumerateObject())
+            {
+                data[file.Name] = file.Value.GetString();
+            }
+
+            Data.Load(data);
+
+            Console.Out.Write(SandboxTools.Run(
+                call.RootElement.GetProperty("tool").GetString(),
+                call.RootElement.GetProperty("input").GetString()));
+
+            return 0;
+        }
+        catch (Exception exception)
+        {
+            Exception cause = exception is TypeInitializationException && exception.InnerException is not null
+                ? exception.InnerException
+                : exception;
+
+            Console.Error.Write(cause.GetType().Name + ": " + cause.Message);
+
+            return 1;
+        }
+    }
+}

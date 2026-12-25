@@ -39,6 +39,11 @@ public partial class ImprovementCoordinationService
 
         ValidateLimits(run.Limits);
         ValidateMutableEntries(run.MutableEntries);
+
+        foreach (IReadOnlyList<string> round in run.Rounds ?? [])
+        {
+            ValidateMutableEntries(round);
+        }
     }
 
     private static void ValidateTrial(TrialRequest request)
@@ -89,13 +94,13 @@ public partial class ImprovementCoordinationService
     private static void ValidateMutableEntries(IReadOnlyList<string> mutableEntries)
     {
         string? widened = (mutableEntries ?? [])
-            .FirstOrDefault(entry => VersionSurface.MutableEntries.Contains(entry) is false);
+            .FirstOrDefault(entry => VersionSurface.OpenableEntries.Contains(entry) is false);
 
         if (widened is not null)
         {
             throw new InvalidImprovementCoordinationException(
                 message: $"The '{widened}' entry cannot be opened to change: only "
-                    + $"{string.Join(", ", VersionSurface.MutableEntries)} can be.");
+                    + $"{string.Join(", ", VersionSurface.OpenableEntries)} can be.");
         }
     }
 }

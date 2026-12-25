@@ -10,17 +10,21 @@ using Standard.Agents.Improvements.Models.Versions;
 
 namespace Standard.Agents.Improvements.Brokers.Evaluations;
 
-// The evaluator for an agent that improves itself (SPEC.md §4.16): the agent itself runs the
-// case, on the version's skill folders and without its memory, so no case leaves anything
-// behind for the next. Its brain, tools, guardians and limits are its own and stay as they are.
-// Its own folders and memory are put back after every case, whatever the case did.
+// The evaluator for an agent that improves itself (SPEC.md §4.16, §4.17): the agent itself runs the
+// case, in the version's shape and without its memory, so no case leaves anything behind for the
+// next. Its guardians, the host's tools and its limits are its own and stay as they are. Its own
+// shape is put back after every case, whatever the case did.
 internal sealed class SelfEvaluationBroker : IEvaluationBroker
 {
     private readonly StandardAgent agent;
+    private readonly SelfComposer composer;
     private readonly SemaphoreSlim gate = new(1, 1);
 
-    public SelfEvaluationBroker(StandardAgent agent) =>
+    public SelfEvaluationBroker(StandardAgent agent, SelfComposer composer)
+    {
         this.agent = agent;
+        this.composer = composer;
+    }
 
     public async ValueTask<CaseObservation> RunCaseAsync(
         ImprovementVersion version,
@@ -28,20 +32,20 @@ internal sealed class SelfEvaluationBroker : IEvaluationBroker
         CancellationToken cancellationToken)
     {
         await this.gate.WaitAsync(cancellationToken);
-
-        IReadOnlyList<string> ownFolders = this.agent.SkillFolders;
-        bool ownMemoryDisabled = this.agent.MemoryDisabled;
+        AgentShape ownShape = this.agent.Shape;
 
         try
         {
             using var materialized = MaterializedVersion.Create(version);
-            this.agent.ReplaceSkillFolders(SelfVersion.Folders(version, materialized.Root), memoryDisabled: true);
+
+            this.agent.Reshape(await this.composer.ShapeAsync(
+                version, materialized.Root, memoryDisabled: true, cancellationToken));
 
             return await AgentObserver.ObserveAsync(this.agent, improvementCase.Prompt, cancellationToken);
         }
         finally
         {
-            this.agent.ReplaceSkillFolders(ownFolders, ownMemoryDisabled);
+            this.agent.Reshape(ownShape);
             this.gate.Release();
         }
     }

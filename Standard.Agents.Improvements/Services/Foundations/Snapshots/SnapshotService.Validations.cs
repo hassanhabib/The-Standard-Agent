@@ -60,11 +60,11 @@ public partial class SnapshotService
     {
         foreach (string entry in mutableEntries ?? [])
         {
-            if (VersionSurface.MutableEntries.Contains(entry) is false)
+            if (VersionSurface.OpenableEntries.Contains(entry) is false)
             {
                 throw new InvalidSnapshotException(
                     message: $"The '{entry}' entry cannot be opened to change: only "
-                        + $"{string.Join(", ", VersionSurface.MutableEntries)} can be.");
+                        + $"{string.Join(", ", VersionSurface.OpenableEntries)} can be.");
             }
         }
     }
@@ -152,6 +152,26 @@ public partial class SnapshotService
                         message: $"The '{entry}' entry names '{path}', which is not a file or a folder of the version.");
                 }
             }
+        }
+    }
+
+    // A brain is chosen from the ones the host offered: the list is frozen, so a candidate can
+    // neither add to it nor name a model outside it.
+    private static void ValidateModel(JsonObject document)
+    {
+        if (document["models"] is not JsonArray models || document["model"] is not JsonNode model)
+        {
+            return;
+        }
+
+        string[] offered = [.. Strings(models)];
+        string? chosen = Strings(model).FirstOrDefault();
+
+        if (chosen is null || offered.Contains(chosen, StringComparer.Ordinal) is false)
+        {
+            throw new InvalidSnapshotException(
+                message: $"The brain '{chosen ?? model.ToJsonString()}' was not offered: "
+                    + $"the agent may choose {string.Join(", ", offered)}.");
         }
     }
 

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent rewrites itself</title>
+<meta name="claude:search" content="A replayable recording of one software agent rewriting its own data, code and brain. A track shows every version it tried, which ones the judge promoted and which were rolled back. Press Replay to watch it happen, or pick a version to read its change and its test answers. Dark steel screen with orange, blue and green lanes, like a control room or a version history.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#12161b;--deck:#1b2127;--rail:#2c343d;--ink:#eef2f5;--dim:#a3afba;--data:#ff9d2e;--code:#45b8ff;--brain:#5fe39b;--bad:#ff5a4f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header,main>section{padding:24px max(4vw,16px)}
+header{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between;padding-bottom:8px}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(30px,4.2vw,50px);font-weight:700}
+h2{font-size:22px;font-weight:600;margin-bottom:14px}
+p{margin:0}
+#source{color:var(--dim);margin-top:8px}
+#source.script{color:#12161b;background:var(--bad);display:inline-block;padding:3px 10px;font-weight:600}
+#play{display:flex;gap:10px;align-items:center}
+button{font:600 16px Inter,sans-serif;color:var(--bg);background:var(--ink);border:0;min-height:44px;padding:0 20px;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px solid var(--code);outline-offset:2px}
+input[type=range]{width:min(220px,40vw);height:44px;accent-color:var(--ink)}
+#now{font:600 clamp(18px,2vw,24px)/1.25 "Inter Tight",Inter,sans-serif;padding-block:10px 18px;min-height:3.3em}
+#track{background:var(--deck);overflow-x:auto}
+#track svg{display:block;min-width:720px;width:100%;height:380px}
+#track text{font-family:Inter,sans-serif;fill:var(--ink)}
+.node{cursor:pointer}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:32px}
+.verdict{margin:12px 0 14px;padding:10px 14px;background:var(--deck);font-weight:500}
+.good{color:var(--brain)}.no{color:var(--bad)}
+.why{color:var(--dim);font-size:15px}
+pre{margin:0 0 12px;background:#0c1014;padding:14px;font:14px/1.5 "JetBrains Mono",monospace;overflow-x:auto;max-height:430px;overflow-y:auto}
+pre b{display:block;font-weight:500;color:var(--dim);margin-bottom:8px}
+pre i{display:block;font-style:normal;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dim)}
+pre .add{color:#b8f5d0;background:#123324}pre .del{color:#ffc2bd;background:#3b1715}
+.swap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:20px;font-weight:600;margin-bottom:12px}
+.swap s{color:var(--dim)}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) auto;gap:4px 14px;padding:9px 0;border-top:1px solid var(--rail);align-items:baseline}
+.row span:nth-child(2){color:var(--dim);overflow-wrap:anywhere}
+.row strong{font-weight:600;white-space:nowrap}
+.exam{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.big{font:700 clamp(48px,7vw,88px)/1 "Inter Tight",Inter,sans-serif}
+.big small{font-size:.35em;font-weight:500;color:var(--dim)}
+.bar{display:flex;gap:4px;margin-top:12px}.bar i{height:14px;flex:1;background:var(--rail)}.bar i.on{background:var(--brain)}
+#examband{background:var(--deck)}
+.own{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.own h3{font-size:19px;margin-bottom:6px}
+.own p{color:var(--dim)}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.own{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr) auto}.row span:nth-child(2){grid-column:1/-1;grid-row:2}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>One agent, rewriting itself</h1><p id="source">Waiting for the run to start.</p></div>
+  <div id="play" hidden><button id="go" type="button">Replay</button><input id="scrub" type="range" min="1" value="1" aria-label="Position in the run"></div>
+</header>
+<main>
+  <section style="padding-block:0"><p id="now" aria-live="polite"></p></section>
+  <section id="track" aria-label="Every version the agent tried"><svg id="svg" role="img" aria-label="Version track"></svg></section>
+  <section class="two">
+    <div><h2 id="changehead">What it changed</h2><div id="change"></div></div>
+    <div><h2 id="testhead">What the judge saw</h2><div id="tests"></div></div>
+  </section>
+  <section id="examband"><h2>The exam it never saw while learning</h2><div class="exam" id="exam"></div><p id="examline" class="why" style="margin-top:16px"></p></section>
+  <section><h2>What it may and may not touch</h2><div class="own">
+    <div><h3 style="color:var(--data)">Data, code and brain</h3><p>Its skills and tables, its own C# source, and which model it runs on. Each is part of the version, so all three go back together.</p></div>
+    <div><h3>The sandbox</h3><p>Its own code runs in a separate process with no keys, no files and a time limit. Code that asks for more is refused before it runs.</p></div>
+    <div><h3 style="color:var(--bad)">The judge</h3><p>The tests, the rule and the limits sit outside every version. The agent proposes. It never decides.</p></div>
+  </div></section>
+</main>
+<script type="application/json" id="run">/*RUN*/</script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const hue={Data:'var(--data)',Code:'var(--code)',Brain:'var(--brain)'},colour=n=>hue[String(n).split(', ')[0]]||'var(--dim)';
+const short=m=>String(m||'').replace(/(-Instruct)?(-v[\d.]+)?-(Q\d\S*|UD-\S*|MXFP4)$/,'');
+let events=[],shown=0,picked=null,timer=null,live=false;
+
+// The run so far, folded from its events.
+function fold(list){
+  const s={start:null,tries:[],exam:{},end:null,now:''};let at=null;
+  const root={version:'V1',base:true,runs:[],files:{},model:''};
+  for(const e of list){
+    if(e.kind==='Start'){s.start=e;root.files=e.files;root.model=e.brain;s.now='The judge is running V1 to see where it starts.'}
+    else if(e.kind==='CaseRan'){
+      if(e.exam){(s.exam[e.version]??=[]).push(e);s.now=`The exam: ${e.version} answers questions it never saw.`}
+      else{(at||root).runs.push(e);s.now=at?`The judge is running ${at.version} in the sandbox.`:'The judge is running V1 to see where it starts.'}
+    }
+    else if(e.kind==='Thinking'){at=null;s.now=`${e.version} reads its failures and rewrites itself.`}
+    else if(e.kind==='Proposed'){
+      const parent=s.tries.filter(t=>t.kept).at(-1)||root;
+      at={version:'V'+(+parent.version.slice(1)+1),parent,nature:e.nature,text:e.text,wrote:e.files||{},model:e.model||parent.model,swapped:!!e.model,runs:[]};
+      at.files={...parent.files,...at.wrote};for(const d of e.deleted||[])delete at.files[d];
+      s.tries.push(at);s.now=`Proposed: ${e.text}`}
+    else if(e.kind==='Promoted'){at.kept=true;at.verdict=e.text;s.now=`Promoted. The agent is now ${e.version}.`;at=null}
+    else if(e.kind==='RolledBack'){
+      if(!at){const parent=s.tries.filter(t=>t.kept).at(-1)||root;at={version:'none',parent,nature:'None',text:'No usable change came back.',wrote:{},model:parent.model,files:parent.files,runs:[]};s.tries.push(at)}
+      at.lost=true;at.verdict=e.text;s.now=`Rolled back. The agent is ${e.version} again.`;at=null}
+    else{s.end=e;s.now=e.kind==='Adopted'?`Adopted. The agent runs ${e.version}.`:`Reverted. The agent stays ${e.version}.`}
+  }
+  s.root=root;s.now||='Waiting for the run to start.';return s}
+
+function score(runs){
+  const names=[...new Set(runs.map(r=>r.case))],held=names.filter(n=>runs.filter(r=>r.case===n).every(r=>r.passed)).length;
+  return{held,of:names.length,names}}
+
+function clip(t,n){t=String(t);return t.length>n?t.slice(0,n-1).trimEnd()+'…':t}
+
+function track(s){
+  const svg=$('svg'),w=Math.max(720,svg.clientWidth||720),cols=[s.root,...s.tries],step=(w-120)/Math.max(cols.length-.35,3),y=120,low=265;
+  let out=`<text x="24" y="34" font-size="15" fill="var(--dim)" style="fill:var(--dim)">Kept versions</text><text x="24" y="${low+92}" font-size="15" style="fill:var(--dim)">Rolled back</text>`;
+  const x=i=>90+i*step;let lastKept=0;
+  cols.forEach((c,i)=>{
+    const here=x(i),top=!c.lost,cy=top?y:low;
+    if(i){const px=x(lastKept);
+      out+=c.lost
+        ?`<path d="M${px} ${y+34}C${px} ${low-40} ${here-90} ${low} ${here-34} ${low}" fill="none" stroke="var(--bad)" stroke-width="4"/><path d="M${here} ${low-34}C${here} ${y+50} ${here-30} ${y+6} ${px+42} ${y+6}" fill="none" stroke="var(--bad)" stroke-width="3" stroke-dasharray="3 8"/>`
+        :`<path d="M${px+34} ${y}H${here-34}" stroke="${c.kept?colour(c.nature):'var(--dim)'}" stroke-width="${c.kept?8:4}" ${c.kept?'':'stroke-dasharray="6 8"'}/>`}
+    const r=score(c.runs),on=c===current(s),fill=c.base?'var(--ink)':c.lost?'var(--deck)':c.kept?colour(c.nature):'var(--bg)',ring=c.base?'var(--ink)':c.lost?'var(--bad)':colour(c.nature);
+    out+=`<g class="node" data-i="${i}" tabindex="0" role="button" aria-label="Show ${c.base?'V1':esc(c.version+' '+c.nature)}">
+      <circle cx="${here}" cy="${cy}" r="46" fill="transparent" stroke="${on?'var(--ink)':'transparent'}" stroke-width="2"/>
+      <circle cx="${here}" cy="${cy}" r="34" fill="${fill}" stroke="${ring}" stroke-width="5"/>
+      <text x="${here}" y="${cy+7}" text-anchor="middle" font-size="20" font-weight="700" style="fill:${c.base||c.kept?'#12161b':'var(--ink)'}">${c.version==='none'?'?':esc(c.version)}</text>
+      <text x="${here}" y="${cy-56}" text-anchor="middle" font-size="16" font-weight="600" style="fill:${c.base?'var(--ink)':colour(c.nature)}">${c.base?'Start':c.nature==='None'?'No change':esc(c.nature.replace(', ',' and '))}</text>
+      <text x="${here}" y="${cy+68}" text-anchor="middle" font-size="16">${r.of?`${r.held} of ${r.of} tests held`:c.lost?'Never ran':'Waiting'}</text></g>`;
+    if(c.kept||c.base)lastKept=i});
+  svg.setAttribute('viewBox',`0 0 ${w} 380`);svg.innerHTML=out}
+
+const cols=s=>[s.root,...s.tries],current=s=>picked!=null&&cols(s)[picked]||cols(s).at(-1);
+
+function diff(a,b){
+  const A=(a||'').trimEnd().split('\n'),B=(b||'').trimEnd().split('\n'),n=A.length,m=B.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  if(a==null)return B.map(t=>['add',t]);
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=A[i]===B[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const out=[];let i=0,j=0;
+  while(i<n||j<m){if(i<n&&j<m&&A[i]===B[j]){out.push(['',A[i]]);i++;j++}else if(i<n&&(j>=m||L[i+1][j]>=L[i][j+1]))out.push(['del',A[i++]]);else out.push(['add',B[j++]])}
+  return out}
+
+function change(c){
+  $('changehead').textContent=c.base?'What it starts as':`What ${c.version==='none'?'it':c.version} changed`;
+  if(c.base){
+    $('change').innerHTML=`<div class="swap">${esc(short(c.model))}</div>`+Object.entries(c.files).map(([p,t])=>`<pre><b>${esc(p)}</b>${t.trimEnd().split('\n').map(l=>`<i>${esc(l)||' '}</i>`).join('')}</pre>`).join('');return}
+  const plain=String(c.verdict||'').replace(/^(?:(?:Quality|Efficiency|Rejected|Refused|Inconclusive|Regression|Inconsistent|NoGain): )+/,'');
+  $('change').innerHTML=`<p>${esc(c.text)}</p>`+
+    (c.verdict?`<p class="verdict"><span class="${c.kept?'good':'no'}">${c.kept?'Promoted':'Rolled back'}</span> <span class="why">${esc(clip(plain,420))}</span></p>`:'<p class="verdict">The judge has not decided yet.</p>')+
+    (c.swapped?`<div class="swap"><s>${esc(short(c.parent.model))}</s><span>to</span><span class="good">${esc(short(c.model))}</span></div>`:'')+
+    Object.keys(c.wrote).map(p=>`<pre><b>${esc(p)}</b>${diff(c.parent.files[p],c.wrote[p]).map(([k,t])=>`<i class="${k}">${k==='add'?'+ ':k==='del'?'- ':'  '}${esc(t)||' '}</i>`).join('')}</pre>`).join('')}
+
+function tests(c){
+  const r=score(c.runs);$('testhead').textContent=r.of?`The judge's tests: ${r.held} of ${r.of} held`:"The judge's tests";
+  $('tests').innerHTML=r.names.map(n=>{const all=c.runs.filter(x=>x.case===n),ok=all.filter(x=>x.passed).length;
+    return`<div class="row"><span>${esc(n.replaceAll('-',' '))}</span><span>${esc(clip(all.at(-1).text.replace(/\s+/g,' '),130))}</span><strong class="${ok===all.length?'good':'no'}">${ok} of ${all.length}</strong></div>`}).join('')||'<p class="why">This version has not run a test.</p>'}
+
+function exam(s){
+  const vs=Object.keys(s.exam);
+  $('exam').innerHTML=vs.map(v=>{const r=score(s.exam[v]);
+    return`<div><h3>${esc(v)}</h3><div class="big">${r.held}<small> of ${r.of}</small></div><div class="bar">${r.names.map((n,i)=>`<i class="${i<r.held?'on':''}"></i>`).join('')}</div></div>`}).join('')||'<p class="why">It sits the exam after its last round.</p>';
+  $('examline').textContent=s.end?(s.end.kind==='Adopted'?`${s.end.version} did better than V1 and lost nothing V1 could do, so the agent became ${s.end.version}.`:'It did not beat V1 here, so the agent went back to V1.'):''}
+
+function render(){
+  const s=fold(events.slice(0,shown)),c=current(s);
+  if(s.start){$('source').className=s.start.rehearsal?'script':'';$('source').textContent=s.start.rehearsal?'Rehearsal. The models are scripted; the compiler, sandbox and judge are real.':`Live models on PeerLLM. It started on ${short(s.start.brain)} and may swap to ${s.start.brains.map(short).join(' or ')}.`}
+  $('now').textContent=s.now;track(s);change(c);tests(c);exam(s);$('scrub').max=events.length||1;$('scrub').value=shown}
+
+$('svg').addEventListener('click',e=>{const g=e.target.closest('.node');if(g){picked=+g.dataset.i;render()}});
+$('svg').addEventListener('keydown',e=>{const g=e.target.closest('.node');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();picked=+g.dataset.i;render()}});
+$('scrub').addEventListener('input',e=>{stop();picked=null;shown=+e.target.value;render()});
+function stop(){clearTimeout(timer);timer=null;$('go').textContent=shown<events.length?'Continue':'Replay'}
+function tick(){
+  shown++;render();if(shown>=events.length)return stop();
+  timer=setTimeout(tick,{CaseRan:260,Thinking:1400,Proposed:4200,Promoted:3200,RolledBack:3600,Start:1800}[events[shown-1].kind]||1200)}
+$('go').addEventListener('click',()=>{if(timer)return stop();picked=null;if(shown>=events.length)shown=0;$('go').textContent='Pause';tick()});
+new ResizeObserver(()=>events.length&&track(fold(events.slice(0,shown)))).observe($('track'));
+
+const recorded=$('run').textContent.trim();
+if(recorded.startsWith('[')){events=JSON.parse(recorded);shown=events.length;$('play').hidden=false;render()}
+else{live=true;const poll=async()=>{try{const next=await(await fetch('/events')).json();if(next.length!==events.length){events=next;shown=events.length;picked=null;render()}}catch{}setTimeout(poll,500)};poll()}
+}
+</script>
+</body>
+</html>

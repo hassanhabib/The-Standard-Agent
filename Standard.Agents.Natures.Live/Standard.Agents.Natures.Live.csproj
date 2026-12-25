@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The V9 demo: one agent rewrites its data, its code and its brain against real models on
+       PeerLLM while an outside judge promotes or rolls back each version. Opt-in and outside the
+       PR gate, because it costs time on someone's network and a live model is not deterministic. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- code/ is the agent's own source. It is compiled for the sandbox, never into this program. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Standard.Agents\Standard.Agents.csproj" />
+    <ProjectReference Include="..\Standard.Agents.Improvements\Standard.Agents.Improvements.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="skills\**\*;code\**\*;data\**\*;cases\**\*;screen.html" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

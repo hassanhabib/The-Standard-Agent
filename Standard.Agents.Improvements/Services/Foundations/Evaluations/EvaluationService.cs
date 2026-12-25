@@ -63,7 +63,7 @@ public partial class EvaluationService : IEvaluationService
 
     // A case passes when the run answered and every expectation it carries holds: every required
     // text, no forbidden one, and exactly the expected tools when it names any.
-    private static bool Passed(ImprovementCase improvementCase, CaseObservation observation)
+    internal static bool Passed(ImprovementCase improvementCase, CaseObservation observation)
     {
         if (observation.Status != AgentStatus.Responded)
         {

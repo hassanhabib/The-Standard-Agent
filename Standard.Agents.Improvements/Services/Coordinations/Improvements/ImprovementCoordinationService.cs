@@ -122,10 +122,13 @@ public partial class ImprovementCoordinationService : IImprovementCoordinationSe
                     candidateName: $"V{versions.Count + 1}",
                     run.DevelopmentCases,
                     run.Limits,
-                    run.MutableEntries,
+                    run.Rounds is { Count: > 0 } rounds
+                        ? rounds[Math.Min(log.Count, rounds.Count - 1)]
+                        : run.MutableEntries,
                     cancellationToken);
 
                 log.Add(await this.historyOrchestrationService.RecordAttemptAsync(outcome.Record));
+                run.OnAttempt?.Invoke(outcome.Record);
 
                 if (outcome.Record.Decision == AttemptDecision.Accepted)
                 {

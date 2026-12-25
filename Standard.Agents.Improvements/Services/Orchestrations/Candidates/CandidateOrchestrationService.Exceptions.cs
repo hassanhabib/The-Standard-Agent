@@ -58,6 +58,18 @@ public partial class CandidateOrchestrationService
                 message: "Candidate orchestration dependency error occurred, contact support.",
                 innerException: exception.InnerException as Xeption ?? exception));
         }
+        catch (CodeDependencyException exception)
+        {
+            throw await CreateAndLogAsync(new CandidateOrchestrationDependencyException(
+                message: "Candidate orchestration dependency error occurred, contact support.",
+                innerException: exception.InnerException as Xeption ?? exception));
+        }
+        catch (CodeServiceException exception)
+        {
+            throw await CreateAndLogAsync(new CandidateOrchestrationDependencyException(
+                message: "Candidate orchestration dependency error occurred, contact support.",
+                innerException: exception.InnerException as Xeption ?? exception));
+        }
         catch (Exception exception) when (exception is not Xeption and not OperationCanceledException)
         {
             throw await CreateAndLogAsync(new CandidateOrchestrationServiceException(

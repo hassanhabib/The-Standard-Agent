@@ -39,3 +39,7 @@ artifacts/
 
 # The fleet's example knowledge is content the fleet ships, not a runtime artifact.
 !fleet/Knowledge/
+
+# What the V9 demo writes when it runs
+Standard.Agents.Natures.Live/runs/
+Standard.Agents.Natures.Live/versions/

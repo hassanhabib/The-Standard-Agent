@@ -3,6 +3,7 @@
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 
+using Standard.Agents.Improvements.Models.Attempts;
 using Standard.Agents.Improvements.Models.Cases;
 using Standard.Agents.Improvements.Models.Versions;
 
@@ -14,4 +15,6 @@ public sealed record ImprovementRun(
     IReadOnlyList<ImprovementCase> DevelopmentCases,
     IReadOnlyList<ImprovementCase> ReservedCases,
     ImprovementLimits Limits,
-    IReadOnlyList<string> MutableEntries);
+    IReadOnlyList<string> MutableEntries,
+    IReadOnlyList<IReadOnlyList<string>>? Rounds = null,
+    Action<AttemptRecord>? OnAttempt = null);

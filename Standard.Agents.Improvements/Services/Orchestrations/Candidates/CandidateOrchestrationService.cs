@@ -7,8 +7,10 @@ using Standard.Agents.Brokers.Loggings;
 using Standard.Agents.Improvements.Models.Attempts;
 using Standard.Agents.Improvements.Models.Exceptions;
 using Standard.Agents.Improvements.Models.Proposals;
+using Standard.Agents.Improvements.Services.Foundations.Codes;
 using Standard.Agents.Improvements.Services.Foundations.Proposals;
 using Standard.Agents.Improvements.Services.Foundations.Snapshots;
+using Xeptions;
 
 namespace Standard.Agents.Improvements.Services.Orchestrations.Candidates;
 
@@ -18,15 +20,18 @@ public partial class CandidateOrchestrationService : ICandidateOrchestrationServ
 {
     private readonly IProposalService proposalService;
     private readonly ISnapshotService snapshotService;
+    private readonly ICodeService codeService;
     private readonly ILoggingBroker loggingBroker;
 
     public CandidateOrchestrationService(
         IProposalService proposalService,
         ISnapshotService snapshotService,
+        ICodeService codeService,
         ILoggingBroker loggingBroker)
     {
         this.proposalService = proposalService;
         this.snapshotService = snapshotService;
+        this.codeService = codeService;
         this.loggingBroker = loggingBroker;
     }
 
@@ -53,17 +58,21 @@ public partial class CandidateOrchestrationService : ICandidateOrchestrationServ
                     candidateName,
                     request.MutableEntries);
 
+                // Code that cannot run is refused here, with the compiler's own words, so the next
+                // attempt can read them.
+                await this.codeService.CompileVersionAsync(version, cancellationToken);
+
                 return new Candidate(proposal, version);
             }
-            catch (SnapshotValidationException snapshotValidationException)
+            catch (Xeption refusal) when (refusal is SnapshotValidationException or CodeValidationException)
             {
                 // A change derivation refuses is an attempt that ended, not a fault: it keeps the
                 // proposal so the log says what was proposed and why it was refused.
                 return new Candidate(
                     proposal,
                     Version: null,
-                    Refusal: snapshotValidationException.InnerException?.Message
-                        ?? snapshotValidationException.Message);
+                    Refusal: refusal.InnerException?.Message
+                        ?? refusal.Message);
             }
         });
 }
